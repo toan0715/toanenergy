@@ -60,8 +60,8 @@
     <main id="tab-home" class="tab-panel flex flex-col gap-3.5">
       <header class="flex items-center justify-between gap-2 pt-1">
         <div class="flex items-center gap-3 min-w-0">
-          <div class="w-11 h-11 rounded-2xl bg-[#111524] border border-indigo-500/35 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(99,102,241,0.25)]">
-            <svg viewBox="0 0 48 48" class="w-7 h-7 overflow-visible">
+          <div class="w-12 h-12 rounded-2xl bg-[#111524] border border-indigo-500/35 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(99,102,241,0.25)]">
+            <svg viewBox="0 0 48 48" class="w-8 h-8 overflow-visible">
               <defs>
                 <linearGradient id="toanHomeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stop-color="#818cf8" />
@@ -90,7 +90,7 @@
             </svg>
           </div>
           <div class="min-w-0">
-            <h1 class="text-[18px] font-extrabold tracking-tight text-white leading-tight truncate">Toan Energy</h1>
+            <h1 class="text-[21px] font-extrabold tracking-tight text-white leading-tight truncate">Toan Energy</h1>
             <p class="text-xs text-zinc-400 mt-0.5 truncate">Tổng quan điện năng AC • 50Hz</p>
           </div>
         </div>
@@ -111,11 +111,11 @@
         </button>
       </header>
 
-      <!-- 3 Ô CHỈ SỐ: CƯỜNG ĐỘ DÒNG ĐIỆN (ĐỎ), ĐIỆN ÁP LƯỚI, SẢN LƯỢNG HÔM NAY -->
+      <!-- LƯỚI 4 Ô: CƯỜNG ĐỘ DÒNG ĐIỆN (TRÊN TRÁI), ĐIỆN ÁP LƯỚI (TRÊN PHẢI), CÔNG SUẤT TỨC THỜI (DƯỚI TRÁI), SẢN LƯỢNG HÔM NAY (DƯỚI PHẢI) -->
       <section class="grid grid-cols-2 gap-3 tabular-nums">
-        <div class="bg-[#1b0d14] border border-rose-500/35 rounded-2xl p-3.5">
-          <p class="text-xs text-rose-200/85 font-medium">Cường độ dòng điện</p>
-          <p id="cardGridCurrent" class="text-[22px] font-extrabold text-rose-400 mt-1.5 leading-none">6.45 A</p>
+        <div class="bg-[#0d1524] border border-sky-900/50 rounded-2xl p-3.5">
+          <p class="text-xs text-slate-300 font-medium">Cường độ dòng điện</p>
+          <p id="cardGridCurrent" class="text-[22px] font-extrabold text-rose-400 mt-1.5 leading-none">6.46 A</p>
         </div>
 
         <div class="bg-[#0d1524] border border-sky-900/50 rounded-2xl p-3.5">
@@ -123,32 +123,29 @@
           <p id="cardGridVoltage" class="text-[22px] font-extrabold text-cyan-400 mt-1.5 leading-none">221.6 V</p>
         </div>
 
-        <div class="col-span-2 bg-[#0d1524] border border-sky-900/50 rounded-2xl p-3.5 flex items-center justify-between">
-          <div>
-            <p class="text-xs text-slate-300 font-medium">Sản lượng hôm nay</p>
-            <p id="cardTodayEnergy" class="text-[22px] font-extrabold text-emerald-400 mt-1 leading-none">2.400 kWh</p>
-          </div>
-          <span class="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-semibold text-emerald-400">
-            50Hz • Chuẩn lưới
-          </span>
+        <div class="bg-[#0d1524] border border-sky-900/50 rounded-2xl p-3.5">
+          <p class="text-xs text-slate-300 font-medium">Công suất tức thời</p>
+          <p id="cardInstantPower" class="text-[22px] font-extrabold text-amber-400 mt-1.5 leading-none">1,420 W</p>
+        </div>
+
+        <div class="bg-[#0d1524] border border-sky-900/50 rounded-2xl p-3.5">
+          <p class="text-xs text-slate-300 font-medium">Sản lượng hôm nay</p>
+          <p id="cardTodayEnergy" class="text-[22px] font-extrabold text-emerald-400 mt-1.5 leading-none">2.400 kWh</p>
         </div>
       </section>
 
-      <!-- Ô CHI PHÍ TẠM TÍNH DÀI HẾT KHỔ NGANG + CÔNG SUẤT TỨC THỜI BÊN TRONG, NẰM TRÊN BIỂU ĐỒ -->
-      <section class="bg-[#0d1524] border border-sky-900/50 rounded-2xl p-3.5 tabular-nums">
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <p class="text-xs text-slate-300 font-medium">Chi phí tạm tính</p>
-            <p id="cardEstCost" class="text-[23px] font-extrabold text-violet-400 mt-1 leading-none">264.500 ₫</p>
-          </div>
-          <div class="text-right bg-[#161b2a] border border-amber-500/30 rounded-xl px-3 py-1.5 shrink-0">
-            <p class="text-[10px] text-amber-200/80 font-medium">Công suất tức thời</p>
-            <p id="cardInstantPower" class="text-base font-extrabold text-amber-400 mt-0.5 leading-none">1,420 W</p>
-          </div>
+      <!-- Ô CHI PHÍ TẠM TÍNH KÉO DÀI HẾT BỀ NGANG, NẰM TRÊN BIỂU ĐỒ CÔNG SUẤT -->
+      <section class="bg-[#0d1524] border border-sky-900/50 rounded-2xl px-4 py-3 flex items-center justify-between tabular-nums">
+        <div>
+          <p class="text-xs text-slate-300 font-medium">Chi phí tạm tính</p>
+          <p id="cardEstCost" class="text-[23px] font-extrabold text-violet-400 mt-1 leading-none">264.500 ₫</p>
         </div>
+        <span class="px-2.5 py-1 rounded-full bg-violet-500/10 border border-violet-500/25 text-[11px] font-semibold text-violet-300">
+          Tạm tính tháng
+        </span>
       </section>
 
-      <!-- BIỂU ĐỒ CÔNG SUẤT TRONG NGÀY (THU GỌN KÍCH THƯỚC) -->
+      <!-- BIỂU ĐỒ CÔNG SUẤT TRONG NGÀY -->
       <section class="bg-[#0d1524] border border-sky-900/50 rounded-2xl p-3 tabular-nums">
         <div class="flex items-center justify-between mb-1.5">
           <h2 class="text-xs font-bold text-white">Biểu đồ công suất trong ngày</h2>
@@ -293,7 +290,7 @@
               <span class="text-xl font-bold text-zinc-200">kWh</span>
             </div>
             <div id="homeLiveWattsSub" class="text-[11px] font-semibold text-blue-400 mt-1 tabular-nums">
-              1,420 W • 6.45 A
+              1,420 W • 6.46 A
             </div>
           </div>
         </div>
@@ -479,7 +476,7 @@
 
           <div class="flex items-center gap-3 shrink-0">
             <div class="text-right tabular-nums">
-              <p id="devCurrVal" class="text-sm font-bold text-white">6.45 <span class="text-xs font-normal text-zinc-400">A</span></p>
+              <p id="devCurrVal" class="text-sm font-bold text-white">6.46 <span class="text-xs font-normal text-zinc-400">A</span></p>
               <p class="text-[11px] text-zinc-400">Tối đa 30A</p>
             </div>
             <button
@@ -801,6 +798,99 @@
         </div>
       </header>
 
+      <!-- MỤC 1 (TỪ ẢNH 1): CÀI ĐẶT HỆ THỐNG - TRẠNG THÁI ESP32 & CẤU HÌNH THÔNG SỐ WIFI -->
+      <section class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3 text-xs tabular-nums">
+        <div class="flex flex-col gap-1.5 bg-[#0c0d11] border border-zinc-800/80 rounded-xl p-3">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span class="text-zinc-400">Trạng thái ESP32:</span>
+            <span class="font-bold text-emerald-400">ONLINE</span>
+            <span class="text-zinc-600">|</span>
+            <span class="text-zinc-400">Chế độ:</span>
+            <span class="font-medium text-zinc-200">WiFi STA</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span class="text-zinc-400">IP:</span>
+            <span class="font-medium text-zinc-200">192.168.1.119</span>
+            <span class="text-zinc-600">|</span>
+            <span class="text-zinc-400">WiFi:</span>
+            <span class="font-medium text-zinc-200">May Tinh Toan Nga</span>
+          </div>
+          <div class="flex items-center gap-x-2">
+            <span class="text-zinc-400">Tọa độ:</span>
+            <span class="font-medium text-zinc-200">21.0184, 105.8461</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <h2 class="text-sm font-bold text-white">Cấu hình thông số WiFi</h2>
+          <button
+            type="button"
+            onclick="showToast('Đang quét mạng WiFi xung quanh...')"
+            class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/60 text-xs font-semibold text-zinc-200 active:scale-95 transition"
+          >
+            Quét WiFi
+          </button>
+        </div>
+
+        <div>
+          <label for="inputWifiSsid" class="block text-xs font-medium text-zinc-400 mb-1">Tên mạng WiFi (SSID)</label>
+          <input
+            id="inputWifiSsid"
+            type="text"
+            value="May Tinh Toan Nga"
+            placeholder="Nhập tên mạng WiFi"
+            class="w-full px-3 py-2 rounded-xl bg-[#0c0d11] border border-zinc-800 text-sm font-semibold text-white focus:outline-none focus:border-blue-500"
+          />
+        </div>
+
+        <div>
+          <label for="inputWifiPassword" class="block text-xs font-medium text-zinc-400 mb-1">Mật khẩu WiFi</label>
+          <input
+            id="inputWifiPassword"
+            type="password"
+            placeholder="Nhập mật khẩu WiFi"
+            class="w-full px-3 py-2 rounded-xl bg-[#0c0d11] border border-zinc-800 text-sm font-semibold text-white focus:outline-none focus:border-blue-500"
+          />
+        </div>
+
+        <button
+          type="button"
+          onclick="showToast('Đang lưu và kết nối WiFi...')"
+          class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-[0_4px_16px_rgba(79,70,229,0.35)] active:scale-[0.99] transition"
+        >
+          Lưu &amp; Kết nối WiFi
+        </button>
+      </section>
+
+      <!-- MỤC 2 (TỪ ẢNH 2): TRẠNG THÁI THIẾT BỊ -->
+      <section class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-sm text-white">Trạng thái thiết bị</span>
+          <span class="text-[11px] font-medium text-zinc-400">ESP32 • Node 01</span>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 py-1">
+          <div>
+            <p class="text-sm font-bold text-white">Bộ đo điện ESP32</p>
+            <p class="text-xs text-zinc-400 mt-0.5">ACS712 30A • ZMPT101A • LCD 16×2</p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 font-bold text-[11px] shrink-0">
+            ĐANG KẾT NỐI
+          </span>
+        </div>
+
+        <div class="flex items-center justify-between py-2 border-t border-b border-zinc-800/80">
+          <span class="text-zinc-400">Kết nối mạng</span>
+          <span class="font-bold text-emerald-400">Wi-Fi</span>
+        </div>
+
+        <div class="flex items-center justify-between pt-0.5">
+          <span class="text-zinc-400">Nền tảng lưu trữ</span>
+          <span class="font-bold text-white">Firebase (dự kiến)</span>
+        </div>
+      </section>
+
+      <!-- CÁC PHẦN GỐC ĐƯỢC GIỮ NGUYÊN -->
       <section class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3 text-xs">
         <div class="flex items-center justify-between">
           <span class="font-bold text-sm text-white">Sơ đồ chân &amp; Bảo vệ phần cứng</span>
@@ -1005,7 +1095,7 @@
       vCalib: 0.255,
       iCalib: 0.0183,
       voltage: 221.6,
-      current: 6.45,
+      current: 6.46,
       power: 1420,
       frequency: 50.0,
       pf: 0.97,
@@ -1131,11 +1221,6 @@
       el.classList.remove('opacity-0');
       clearTimeout(showToast._t);
       showToast._t = setTimeout(() => el.classList.add('opacity-0'), 2400);
-    }
-
-    function toggleAlertBanner() {
-      const stateStr = isDeviceOnline() ? 'Online' : 'Ngoại tuyến';
-      showToast(`${stateStr}: ${appState.voltage.toFixed(1)}V • ${appState.current.toFixed(2)}A • ${appState.frequency.toFixed(1)}Hz`);
     }
 
     function updateArcGauge() {
@@ -1455,7 +1540,7 @@
       const vRatio = appState.vCalib / 0.255;
       const iRatio = appState.iCalib / 0.0183;
       appState.voltage = Number(((221.4 + (Math.random() - 0.5) * 1.8) * vRatio).toFixed(1));
-      appState.current = Number(((6.42 + (Math.random() - 0.5) * 0.34) * iRatio).toFixed(2));
+      appState.current = Number(((6.45 + (Math.random() - 0.5) * 0.24) * iRatio).toFixed(2));
       appState.frequency = Number((50.0 + (Math.random() - 0.5) * 0.12).toFixed(1));
       appState.pf = Number((0.96 + Math.random() * 0.03).toFixed(2));
       appState.power = Math.max(0, appState.voltage * appState.current * appState.pf);
