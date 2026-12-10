@@ -1,937 +1,1602 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" class="dark">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Toan Smart Home</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Toan Energy • Giám sát điện năng AC ESP32</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-      background-color: #07060c;
-      background-image:
-        radial-gradient(circle at 76% 12%, rgba(114, 84, 226, 0.32) 0%, rgba(18, 15, 32, 0) 48%),
-        radial-gradient(circle at 20% 78%, rgba(88, 66, 185, 0.14) 0%, rgba(8, 7, 13, 0) 50%);
-      color: #ffffff;
-      min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      padding-bottom: 96px;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #050507;
+      color: #f4f4f5;
+      overflow-x: hidden;
     }
-    .app { width: 100%; max-width: 440px; padding: 16px 16px 12px; }
-
-    /* Header */
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
     }
-    .header h1 { font-size: 25px; font-weight: 700; letter-spacing: -0.3px; }
-    .wifi-indicator { display: flex; align-items: center; gap: 8px; }
-    .wifi-led-svg { width: 40px; height: 40px; flex-shrink: 0; }
-    .wifi-led-label { font-size: 13px; font-weight: 600; line-height: 1.22; color: #22e53b; text-align: center; }
-    .wifi-indicator.offline .wifi-led-label { color: #fbbf24; }
-    @keyframes pulseLed {
+    @keyframes livePulse {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(0.92); }
+      50% { opacity: 0.45; transform: scale(0.82); }
     }
-    .wifi-indicator.offline .wifi-led-svg { animation: pulseLed 1.2s infinite ease-in-out; }
-
-    /* Weather Hero */
-    .weather-hero {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 18px;
-      padding: 0 2px;
+    .live-dot {
+      animation: livePulse 1.7s ease-in-out infinite;
     }
-    .weather-left { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-    .weather-icon-wrap { width: 64px; height: 52px; display: flex; align-items: center; justify-content: center; }
-    .weather-temp { font-size: 35px; font-weight: 600; line-height: 1.05; letter-spacing: -1px; }
-    .weather-cond { font-size: 14.5px; color: #d8d8e2; margin-top: 2px; }
-    .weather-divider { width: 1px; height: 54px; background: rgba(255, 255, 255, 0.22); flex-shrink: 0; }
-    .weather-meta { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #e4e4ec; min-width: 0; flex: 1; }
-    .meta-row { display: flex; align-items: center; gap: 6px; line-height: 1.25; }
-    .meta-icon { width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .loc-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 112px; }
-    .clock-box {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 15px;
-      font-weight: 600;
-      color: #f4f4fa;
-      flex-shrink: 0;
-      padding-left: 2px;
+    @keyframes offlineBlink {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.2; transform: scale(0.85); }
     }
-
-    /* Relay Grid */
-    .relay-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; margin-bottom: 16px; }
-    .relay-card {
-      background: linear-gradient(155deg, rgba(35, 34, 43, 0.94) 0%, rgba(19, 18, 25, 0.98) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      border-radius: 20px;
-      padding: 11px 13px 12px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      min-height: 108px;
-      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-      transition: transform 0.12s ease, border-color 0.2s ease;
+    .offline-blink {
+      animation: offlineBlink 0.9s ease-in-out infinite;
     }
-    .relay-card:active { transform: scale(0.985); }
-    .relay-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 6px; }
-    .relay-icon-box { width: 64px; height: 46px; display: flex; align-items: center; justify-content: flex-start; cursor: pointer; }
-
-    .switch { position: relative; display: inline-block; width: 48px; height: 27px; flex-shrink: 0; margin-top: 2px; }
-    .switch input { opacity: 0; width: 0; height: 0; }
-    .slider { position: absolute; cursor: pointer; inset: 0; background-color: #36363f; transition: 0.22s; border-radius: 34px; }
-    .slider:before { position: absolute; content: ""; height: 21px; width: 21px; left: 3px; bottom: 3px; background-color: #ffffff; transition: 0.22s; border-radius: 50%; box-shadow: 0 2px 5px rgba(0,0,0,0.4); }
-    input:checked + .slider { background-color: #5b5ce6; }
-    input:checked + .slider:before { transform: translateX(21px); }
-
-    .relay-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .relay-title { font-size: 15px; font-weight: 500; color: #f3f3f7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .timer-badge { font-size: 10px; font-weight: 600; color: #fde047; background: rgba(250, 204, 21, 0.16); padding: 2px 6px; border-radius: 8px; flex-shrink: 0; }
-
-    /* Master Button */
-    .master-btn {
-      width: 100%;
-      background: linear-gradient(90deg, #4b4ce0 0%, #6162f0 50%, #5253e6 100%);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 999px;
-      padding: 14px 22px;
-      color: #ffffff;
-      font-size: 16px;
-      font-weight: 500;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      cursor: pointer;
-      box-shadow: 0 8px 24px rgba(84, 85, 232, 0.38);
-      transition: transform 0.12s ease;
-    }
-    .master-btn:active { transform: scale(0.988); }
-    .master-btn-center { display: flex; align-items: center; gap: 11px; }
-
-    /* Bottom Navigation */
-    .bottom-nav {
-      position: fixed;
-      bottom: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 100%;
-      max-width: 440px;
-      height: 78px;
-      background: linear-gradient(180deg, #272630 0%, #191820 100%);
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
-      border-top-left-radius: 30px;
-      border-top-right-radius: 30px;
-      display: flex;
-      justify-content: space-around;
-      align-items: center;
-      padding: 4px 10px 8px;
-      box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.55);
-      z-index: 50;
-    }
-    .nav-btn { background: none; border: none; color: #9e9eb0; font-size: 12px; font-weight: 500; display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; padding: 6px 12px; }
-    .nav-btn.active { color: #818cf8; }
-    .nav-btn.active::after { content: ""; width: 28px; height: 3px; background: #818cf8; border-radius: 3px; margin-top: 1px; }
-
-    /* Sub Tabs */
-    .tab-view { display: none; }
-    .tab-view.active { display: block; }
-    .page-title { font-size: 22px; font-weight: 700; margin-bottom: 16px; }
-    .panel-card { background: rgba(29, 28, 37, 0.94); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 22px; padding: 16px; margin-bottom: 14px; }
-    .panel-title { font-size: 15.5px; font-weight: 600; color: #e2e4f0; margin-bottom: 12px; }
-    .field { margin-bottom: 12px; }
-    .field label { display: block; font-size: 12.5px; color: #9e9eb0; margin-bottom: 6px; }
-    .input-ctrl { width: 100%; background: #121118; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px; padding: 11px 12px; color: #ffffff; font-size: 14px; outline: none; }
-    .input-ctrl:focus { border-color: #6366f1; }
-    .row-2 { display: flex; gap: 10px; }
-    .btn-primary { width: 100%; background: #5b5ce6; color: #fff; border: none; border-radius: 12px; padding: 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
-    .btn-on { flex: 1; background: #22c55e; color: #05200e; border: none; border-radius: 12px; padding: 11px; font-weight: 600; cursor: pointer; }
-    .btn-off { flex: 1; background: #ef4444; color: #fff; border: none; border-radius: 12px; padding: 11px; font-weight: 600; cursor: pointer; }
-    .btn-subtle { background: #2b2a36; color: #e4e4ec; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 7px 12px; font-size: 12.5px; cursor: pointer; }
-    .days-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; font-size: 13px; color: #d4d4e0; }
-    .days-grid label { display: flex; align-items: center; gap: 6px; background: #14131b; padding: 7px 9px; border-radius: 10px; cursor: pointer; }
-    .info-box { background: #13121a; border-radius: 12px; padding: 11px 12px; font-size: 12.5px; color: #b4b4c4; line-height: 1.55; margin-bottom: 12px; word-break: break-word; }
-    .feedback { font-size: 13px; color: #4ade80; margin-top: 8px; text-align: center; min-height: 18px; }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(113, 113, 122, 0.3); border-radius: 9999px; }
   </style>
 </head>
-<body>
-  <div class="app">
-    <!-- TAB TRANG CHỦ -->
-    <div id="tab-home" class="tab-view active">
-      <div class="header">
-        <h1>Toan Smart Home</h1>
-        <div class="wifi-indicator" id="wifiIndicator">
-          <svg class="wifi-led-svg" id="wifiLedSvg" viewBox="0 0 44 44" fill="none">
-            <defs>
-              <radialGradient id="ledGlowGreen" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#4ADE80" stop-opacity="0.95"/>
-                <stop offset="55%" stop-color="#22C55E" stop-opacity="0.38"/>
-                <stop offset="100%" stop-color="#22C55E" stop-opacity="0"/>
-              </radialGradient>
-              <radialGradient id="ledGlowWarn" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#FACC15" stop-opacity="0.95"/>
-                <stop offset="55%" stop-color="#F59E0B" stop-opacity="0.38"/>
-                <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
-              </radialGradient>
-            </defs>
-            <circle id="ledHalo" cx="22" cy="22" r="20" fill="url(#ledGlowGreen)"/>
-            <g id="ledRays" stroke="#22E53B" stroke-width="2" stroke-linecap="round">
-              <line x1="22" y1="3" x2="22" y2="7"/><line x1="22" y1="37" x2="22" y2="41"/>
-              <line x1="3" y1="22" x2="7" y2="22"/><line x1="37" y1="22" x2="41" y2="22"/>
-              <line x1="8.5" y1="8.5" x2="11.5" y2="11.5"/><line x1="32.5" y1="32.5" x2="35.5" y2="35.5"/>
-              <line x1="35.5" y1="8.5" x2="32.5" y2="11.5"/><line x1="11.5" y1="32.5" x2="8.5" y2="35.5"/>
-            </g>
-            <circle id="ledRing" cx="22" cy="22" r="10.5" fill="#16A34A" stroke="#86EFAC" stroke-width="1.5"/>
-            <circle cx="22" cy="22" r="4.5" fill="#FFFFFF"/>
-          </svg>
-          <div class="wifi-led-label" id="wifiLedText">Kết nối<br>WiFi</div>
-        </div>
-      </div>
+<body class="bg-[#050507] text-zinc-100 min-h-screen antialiased selection:bg-blue-600 selection:text-white">
+  <div class="max-w-[430px] mx-auto min-h-screen flex flex-col relative pb-28 px-4 pt-3">
 
-      <div class="weather-hero">
-        <div class="weather-left">
-          <div class="weather-icon-wrap">
-            <svg width="64" height="52" viewBox="0 0 68 56" fill="none">
-              <circle cx="26" cy="21" r="11.5" fill="#FACC15"/>
-              <g stroke="#FACC15" stroke-width="2.4" stroke-linecap="round">
-                <line x1="26" y1="4" x2="26" y2="7.5"/><line x1="26" y1="34.5" x2="26" y2="38"/>
-                <line x1="9" y1="21" x2="12.5" y2="21"/><line x1="39.5" y1="21" x2="43" y2="21"/>
-                <line x1="14" y1="9" x2="16.5" y2="11.5"/><line x1="35.5" y1="30.5" x2="38" y2="33"/>
-                <line x1="38" y1="9" x2="35.5" y2="11.5"/><line x1="16.5" y1="30.5" x2="14" y2="33"/>
-              </g>
-              <path d="M22 48h28a10 10 0 0 0 1.4-19.9A13.5 13.5 0 0 0 25.5 23 9.5 9.5 0 0 0 22 48z" fill="url(#cloudGrad)"/>
+    <!-- MÀN HÌNH 1: TRANG CHỦ -->
+    <main id="tab-home" class="tab-panel flex flex-col gap-3.5">
+      <header class="flex items-center justify-between gap-2 pt-1">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-11 h-11 rounded-2xl bg-[#111524] border border-indigo-500/35 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(99,102,241,0.25)]">
+            <svg viewBox="0 0 48 48" class="w-7 h-7 overflow-visible">
               <defs>
-                <linearGradient id="cloudGrad" x1="35" y1="18" x2="35" y2="48" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#CBD5E1"/>
+                <linearGradient id="toanHomeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#818cf8" />
+                  <stop offset="100%" stop-color="#4f46e5" />
                 </linearGradient>
               </defs>
+              <path
+                d="M7 22 L23 9 L39 22 V39 C39 40.7 37.7 42 36 42 H10 C8.3 42 7 40.7 7 39 Z"
+                fill="none"
+                stroke="url(#toanHomeGrad)"
+                stroke-width="3.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <circle cx="23" cy="21" r="2.2" fill="#a5b4fc" />
+              <path
+                d="M19.5 42 V30.5 C19.5 28.6 21 27 23 27 C25 27 26.5 28.6 26.5 30.5 V42"
+                fill="none"
+                stroke="url(#toanHomeGrad)"
+                stroke-width="3.2"
+                stroke-linecap="round"
+              />
+              <circle cx="33.5" cy="15.5" r="2" fill="#38bdf8" />
+              <path d="M31.5 11.2 A 6.5 6.5 0 0 1 38 17.5" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" />
+              <path d="M30.5 6.8 A 11 11 0 0 1 42.4 18.5" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" />
             </svg>
           </div>
+          <div class="min-w-0">
+            <h1 class="text-[18px] font-extrabold tracking-tight text-white leading-tight truncate">Toan Energy</h1>
+            <p class="text-xs text-zinc-400 mt-0.5 truncate">Tổng quan điện năng AC • 50Hz</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          id="deviceConnBtn"
+          onclick="toggleWifiConnection()"
+          title="Nhấn để chuyển trạng thái kết nối WiFi (Online / Ngoại tuyến)"
+          class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0a2418] border border-emerald-500/35 text-emerald-400 text-xs font-bold shrink-0 active:scale-95 transition"
+        >
+          <span id="connStatusVisual" class="relative w-5 h-5 flex items-center justify-center">
+            <span class="w-4 h-4 rounded-full border-2 border-emerald-400/85 flex items-center justify-center shadow-[0_0_8px_rgba(52,211,153,0.65)]">
+              <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+            </span>
+          </span>
+          <span id="connStatusText" class="leading-none whitespace-nowrap">thiết bị online</span>
+        </button>
+      </header>
+
+      <!-- 3 Ô CHỈ SỐ: CƯỜNG ĐỘ DÒNG ĐIỆN (ĐỎ), ĐIỆN ÁP LƯỚI, SẢN LƯỢNG HÔM NAY -->
+      <section class="grid grid-cols-2 gap-3 tabular-nums">
+        <div class="bg-[#1b0d14] border border-rose-500/35 rounded-2xl p-3.5">
+          <p class="text-xs text-rose-200/85 font-medium">Cường độ dòng điện</p>
+          <p id="cardGridCurrent" class="text-[22px] font-extrabold text-rose-400 mt-1.5 leading-none">6.45 A</p>
+        </div>
+
+        <div class="bg-[#0d1524] border border-sky-900/50 rounded-2xl p-3.5">
+          <p class="text-xs text-slate-300 font-medium">Điện áp lưới</p>
+          <p id="cardGridVoltage" class="text-[22px] font-extrabold text-cyan-400 mt-1.5 leading-none">221.6 V</p>
+        </div>
+
+        <div class="col-span-2 bg-[#0d1524] border border-sky-900/50 rounded-2xl p-3.5 flex items-center justify-between">
           <div>
-            <div class="weather-temp" id="weatherTemp">28°C</div>
-            <div class="weather-cond" id="weatherCond">Có mây</div>
+            <p class="text-xs text-slate-300 font-medium">Sản lượng hôm nay</p>
+            <p id="cardTodayEnergy" class="text-[22px] font-extrabold text-emerald-400 mt-1 leading-none">2.400 kWh</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-semibold text-emerald-400">
+            50Hz • Chuẩn lưới
+          </span>
+        </div>
+      </section>
+
+      <!-- Ô CHI PHÍ TẠM TÍNH DÀI HẾT KHỔ NGANG + CÔNG SUẤT TỨC THỜI BÊN TRONG, NẰM TRÊN BIỂU ĐỒ -->
+      <section class="bg-[#0d1524] border border-sky-900/50 rounded-2xl p-3.5 tabular-nums">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="text-xs text-slate-300 font-medium">Chi phí tạm tính</p>
+            <p id="cardEstCost" class="text-[23px] font-extrabold text-violet-400 mt-1 leading-none">264.500 ₫</p>
+          </div>
+          <div class="text-right bg-[#161b2a] border border-amber-500/30 rounded-xl px-3 py-1.5 shrink-0">
+            <p class="text-[10px] text-amber-200/80 font-medium">Công suất tức thời</p>
+            <p id="cardInstantPower" class="text-base font-extrabold text-amber-400 mt-0.5 leading-none">1,420 W</p>
           </div>
         </div>
+      </section>
 
-        <div class="weather-divider"></div>
-
-        <div class="weather-meta">
-          <div class="meta-row">
-            <span class="meta-icon">
-              <svg width="13" height="15" viewBox="0 0 16 18" fill="#E4E4EC">
-                <path d="M8 0.5A5.8 5.8 0 0 0 2.2 6.3c0 4.3 5.8 11.2 5.8 11.2s5.8-6.9 5.8-11.2A5.8 5.8 0 0 0 8 0.5zm0 8a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4z"/>
-              </svg>
-            </span>
-            <span class="loc-text" id="locationText">Hà Nội</span>
-          </div>
-          <div class="meta-row">
-            <span class="meta-icon">
-              <svg width="13" height="14" viewBox="0 0 16 16" fill="none" stroke="#a78bfa" stroke-width="1.5">
-                <rect x="2" y="3" width="12" height="11" rx="2"/><line x1="2" y1="6.5" x2="14" y2="6.5"/>
-                <line x1="5.5" y1="1.5" x2="5.5" y2="4"/><line x1="10.5" y1="1.5" x2="10.5" y2="4"/>
-              </svg>
-            </span>
-            <span id="dateText" style="color:#c4b5fd;">CN, 22/11/2026</span>
-          </div>
-          <div class="meta-row">
-            <span class="meta-icon">
-              <svg width="12" height="15" viewBox="0 0 14 18" fill="#E4E4EC">
-                <path d="M7 1C7 1 1.5 7.8 1.5 12a5.5 5.5 0 0 0 11 0C12.5 7.8 7 1 7 1z"/>
-              </svg>
-            </span>
-            <span id="outdoorHumText" style="color:#c4b5fd;">Độ ẩm: 72%</span>
-          </div>
+      <!-- BIỂU ĐỒ CÔNG SUẤT TRONG NGÀY (THU GỌN KÍCH THƯỚC) -->
+      <section class="bg-[#0d1524] border border-sky-900/50 rounded-2xl p-3 tabular-nums">
+        <div class="flex items-center justify-between mb-1.5">
+          <h2 class="text-xs font-bold text-white">Biểu đồ công suất trong ngày</h2>
+          <span class="text-[11px] text-slate-400 font-medium">W • 24 giờ</span>
         </div>
 
-        <div class="clock-box" title="Thời gian thực">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E4E4EC" stroke-width="2">
-            <circle cx="12" cy="12" r="9"></circle>
-            <polyline points="12 7 12 12 15.5 14"></polyline>
-          </svg>
-          <span id="clockText">12:17</span>
-        </div>
-      </div>
+        <svg id="dailyPowerChart" viewBox="0 0 360 126" class="w-full h-28 overflow-visible">
+          <defs>
+            <linearGradient id="powerAreaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.34" />
+              <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.01" />
+            </linearGradient>
+          </defs>
 
-      <div class="relay-grid" id="relayGrid"></div>
+          <line x1="34" y1="10" x2="352" y2="10" stroke="#1e293b" stroke-width="1" />
+          <line x1="34" y1="38" x2="352" y2="38" stroke="#1e293b" stroke-width="1" />
+          <line x1="34" y1="66" x2="352" y2="66" stroke="#1e293b" stroke-width="1" />
+          <line x1="34" y1="94" x2="352" y2="94" stroke="#1e293b" stroke-width="1" />
+          <line x1="34" y1="112" x2="352" y2="112" stroke="#1e293b" stroke-width="1" />
 
-      <button class="master-btn" id="masterBtn" onclick="toggleAllDevices()">
-        <span style="width:18px;"></span>
-        <span class="master-btn-center">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-            <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
-            <line x1="12" y1="2" x2="12" y2="12"></line>
-          </svg>
-          <span id="masterBtnText">Tắt tất cả thiết bị</span>
-        </span>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="9 18 15 12 9 6"></polyline>
+          <text id="pAxis4" x="28" y="13" text-anchor="end" class="fill-slate-400 text-[9.5px]">2000</text>
+          <text id="pAxis3" x="28" y="41" text-anchor="end" class="fill-slate-400 text-[9.5px]">1500</text>
+          <text id="pAxis2" x="28" y="69" text-anchor="end" class="fill-slate-400 text-[9.5px]">1000</text>
+          <text id="pAxis1" x="28" y="97" text-anchor="end" class="fill-slate-400 text-[9.5px]">500</text>
+          <text x="28" y="115" text-anchor="end" class="fill-slate-400 text-[9.5px]">0</text>
+
+          <path id="dailyPowerArea" d="" fill="url(#powerAreaGrad)" />
+          <path id="dailyPowerLine" d="" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+
+          <text x="34" y="124" text-anchor="start" class="fill-slate-400 text-[9px]">00h</text>
+          <text x="87" y="124" text-anchor="middle" class="fill-slate-400 text-[9px]">04h</text>
+          <text x="140" y="124" text-anchor="middle" class="fill-slate-400 text-[9px]">08h</text>
+          <text x="193" y="124" text-anchor="middle" class="fill-slate-400 text-[9px]">12h</text>
+          <text x="246" y="124" text-anchor="middle" class="fill-slate-400 text-[9px]">16h</text>
+          <text x="299" y="124" text-anchor="middle" class="fill-slate-400 text-[9px]">20h</text>
+          <text x="352" y="124" text-anchor="end" class="fill-slate-400 text-[9px]">24h</text>
         </svg>
-      </button>
+      </section>
+
+      <!-- SẢN LƯỢNG ĐIỆN & CHI PHÍ TẠM TÍNH TRONG THÁNG -->
+      <section class="bg-[#0d1524] border border-sky-900/50 rounded-2xl p-4 flex flex-col gap-3 tabular-nums">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white">Sản lượng điện</h2>
+          <span class="text-xs text-slate-400">Điện năng tiêu thụ</span>
+        </div>
+
+        <div class="flex items-center justify-between py-2 border-b border-slate-800/90 text-xs">
+          <span class="text-slate-300 font-medium">Hôm nay</span>
+          <strong id="prodTodayKwh" class="text-sm font-extrabold text-emerald-400">2.400 kWh</strong>
+        </div>
+
+        <div class="flex items-center justify-between py-2 border-b border-slate-800/90 text-xs">
+          <span class="text-slate-300 font-medium">Tháng này</span>
+          <strong id="prodMonthKwh" class="text-sm font-extrabold text-white">128.400 kWh</strong>
+        </div>
+
+        <div class="flex items-center justify-between py-2 text-xs">
+          <span class="text-slate-300 font-medium">Tổng tích lũy</span>
+          <strong id="prodTotalKwh" class="text-sm font-extrabold text-white">1,284.650 kWh</strong>
+        </div>
+
+        <div class="bg-[#111b2e] border border-sky-800/40 rounded-xl p-3.5 mt-0.5">
+          <p class="text-xs text-slate-300">Chi phí điện tạm tính trong tháng</p>
+          <p id="prodMonthCost" class="text-2xl font-extrabold text-amber-400 mt-1">264.500 ₫</p>
+        </div>
+      </section>
+
+      <!-- KHỐI ĐỒNG HỒ BÁN NGUYỆT & 2 Ô CHỈ SỐ GẦN CUỐI TRANG CHỦ -->
+      <section class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <span class="text-[15px] font-semibold text-zinc-200">Tiêu thụ hiện tại</span>
+          <button
+            type="button"
+            id="modePillBtn"
+            onclick="toggleMode()"
+            class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0d2818] border border-emerald-500/30 text-emerald-400 text-xs font-semibold active:scale-95 transition"
+          >
+            <span id="modeDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] live-dot"></span>
+            <span id="modeLabel">Trực tiếp</span>
+          </button>
+        </div>
+
+        <div class="relative w-full max-w-[310px] mx-auto mt-1">
+          <svg viewBox="0 0 300 165" class="w-full h-auto overflow-visible">
+            <defs>
+              <linearGradient id="gaugeBlueGrad" x1="0%" y1="50%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#1d4ed8" />
+                <stop offset="55%" stop-color="#2563eb" />
+                <stop offset="100%" stop-color="#3b82f6" />
+              </linearGradient>
+              <filter id="gaugeBlueGlow" x="-25%" y="-25%" width="150%" height="150%">
+                <feGaussianBlur stdDeviation="5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            <path
+              d="M 32 142 A 118 118 0 0 1 268 142"
+              fill="none"
+              stroke="#1e2028"
+              stroke-width="18"
+              stroke-linecap="round"
+            />
+
+            <path
+              id="arcActivePath"
+              d="M 32 142 A 118 118 0 0 1 268 142"
+              fill="none"
+              stroke="url(#gaugeBlueGrad)"
+              stroke-width="18"
+              stroke-linecap="round"
+              filter="url(#gaugeBlueGlow)"
+              stroke-dasharray="370.7"
+              stroke-dashoffset="192"
+            />
+
+            <g id="arcKnob" transform="translate(150, 24)">
+              <circle r="13" fill="#2563eb" fill-opacity="0.32" />
+              <circle r="10.5" fill="#2563eb" stroke="#60a5fa" stroke-width="1.5" />
+              <path
+                d="M -3 -2.5 L 0 0 L -3 2.5 M 1 -2.5 L 4 0 L 1 2.5"
+                fill="none"
+                stroke="#ffffff"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </g>
+          </svg>
+
+          <div class="absolute inset-x-0 bottom-0 flex flex-col items-center pointer-events-none">
+            <div class="text-blue-500 drop-shadow-[0_0_10px_rgba(59,130,246,0.75)] mb-1">
+              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z" />
+              </svg>
+            </div>
+            <div class="flex items-baseline gap-1 tabular-nums">
+              <span id="homeMainKwh" class="text-[36px] font-extrabold tracking-tight text-white leading-none">2.4</span>
+              <span class="text-xl font-bold text-zinc-200">kWh</span>
+            </div>
+            <div id="homeLiveWattsSub" class="text-[11px] font-semibold text-blue-400 mt-1 tabular-nums">
+              1,420 W • 6.45 A
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-xs font-semibold text-zinc-300 px-3 mt-1 tabular-nums">
+          <span>0 kWh</span>
+          <span class="text-zinc-500 font-medium">Hiện tại</span>
+          <span>5 kWh</span>
+        </div>
+
+        <div class="grid grid-cols-2 py-2 mt-1 border-t border-zinc-800/90">
+          <div class="flex flex-col items-center justify-center border-r border-zinc-800/90 px-2 text-center">
+            <span class="text-xs text-zinc-400 font-medium">Điện năng tháng</span>
+            <div class="text-[22px] font-extrabold text-white mt-1 tabular-nums leading-tight">
+              <span id="homeMonthKwh">128.4</span><span class="text-xs font-semibold text-zinc-300 ml-0.5">kWh</span>
+            </div>
+            <div class="text-[11px] mt-1 tabular-nums">
+              <span id="homeMonthDelta" class="text-emerald-400 font-bold">-12%</span>
+              <span class="text-zinc-500 ml-0.5">so với tháng trước</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col items-center justify-center px-2 text-center">
+            <span class="text-xs text-zinc-400 font-medium">Điện áp &amp; Tần số</span>
+            <div class="text-[22px] font-extrabold text-white mt-1 tabular-nums leading-tight">
+              <span id="homeVoltVal">221.6</span><span class="text-xs font-semibold text-zinc-300 ml-0.5">V</span>
+            </div>
+            <div class="text-[11px] mt-1 tabular-nums">
+              <span id="homeFreqVal" class="text-white font-bold">50.0 Hz</span>
+              <span class="text-zinc-500 ml-0.5">chuẩn lưới</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- MÀN HÌNH 2: THIẾT BỊ & KÊNH ĐO -->
+    <main id="tab-devices" class="tab-panel hidden flex-col gap-4">
+      <header class="flex items-center gap-3 pt-1">
+        <button
+          type="button"
+          onclick="switchTab('home')"
+          aria-label="Quay lại"
+          class="w-10 h-10 rounded-full bg-[#14151a] border border-zinc-800/90 flex items-center justify-center text-zinc-200 hover:border-zinc-700 active:scale-95 transition"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <h1 class="text-lg font-bold text-white">Thiết bị &amp; Kênh đo</h1>
+      </header>
+
+      <section>
+        <p class="text-sm font-medium text-zinc-300 mb-2">Tổng tiêu thụ hôm nay</p>
+
+        <div class="relative w-48 h-48 mx-auto my-2">
+          <svg viewBox="0 0 200 200" class="w-full h-full -rotate-90">
+            <circle cx="100" cy="100" r="74" fill="none" stroke="#1f2128" stroke-width="22" />
+            <circle id="donutSeg1" cx="100" cy="100" r="74" fill="none" stroke="#f59e0b" stroke-width="22" stroke-dasharray="186 465" stroke-dashoffset="0" />
+            <circle id="donutSeg2" cx="100" cy="100" r="74" fill="none" stroke="#d946ef" stroke-width="22" stroke-dasharray="93 465" stroke-dashoffset="-186" />
+            <circle id="donutSeg3" cx="100" cy="100" r="74" fill="none" stroke="#3b82f6" stroke-width="22" stroke-dasharray="70 465" stroke-dashoffset="-279" />
+            <circle id="donutSeg4" cx="100" cy="100" r="74" fill="none" stroke="#06b6d4" stroke-width="22" stroke-dasharray="46.5 465" stroke-dashoffset="-349" />
+            <circle id="donutSeg5" cx="100" cy="100" r="74" fill="none" stroke="#27272a" stroke-width="22" stroke-dasharray="69.5 465" stroke-dashoffset="-395.5" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none tabular-nums">
+            <span id="devicesDonutVal" class="text-[28px] font-extrabold text-white tracking-tight">2.4kWh</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-x-8 gap-y-2.5 mt-3 px-1 text-xs tabular-nums">
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-2 text-zinc-300 font-medium">
+              <span class="w-2.5 h-2.5 rounded-[3px] bg-amber-500"></span>Tải chính (W)
+            </span>
+            <strong id="legShare1" class="text-white font-bold">40%</strong>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-2 text-zinc-300 font-medium">
+              <span class="w-2.5 h-2.5 rounded-[3px] bg-cyan-400"></span>Tần số 50Hz
+            </span>
+            <strong id="legShare4" class="text-white font-bold">10%</strong>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-2 text-zinc-300 font-medium">
+              <span class="w-2.5 h-2.5 rounded-[3px] bg-fuchsia-500"></span>ACS712-30A
+            </span>
+            <strong id="legShare2" class="text-white font-bold">20%</strong>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-2 text-zinc-300 font-medium">
+              <span class="w-2.5 h-2.5 rounded-[3px] bg-zinc-700"></span>LCD &amp; ADC
+            </span>
+            <strong id="legShare5" class="text-white font-bold">15%</strong>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-2 text-zinc-300 font-medium">
+              <span class="w-2.5 h-2.5 rounded-[3px] bg-blue-500"></span>ZMPT101B
+            </span>
+            <strong id="legShare3" class="text-white font-bold">15%</strong>
+          </div>
+        </div>
+      </section>
+
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            data-filter="all"
+            onclick="setDeviceFilter('all')"
+            class="dev-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#0f254a] text-blue-400 border border-blue-500/30 transition"
+          >
+            Tất cả kênh
+          </button>
+          <button
+            type="button"
+            data-filter="adc"
+            onclick="setDeviceFilter('adc')"
+            class="dev-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#14151a] text-zinc-400 border border-zinc-800/80 transition"
+          >
+            ADC / LCD
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onclick="toggleSortOrder()"
+          id="sortBtn"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#14151a] text-zinc-300 border border-zinc-800/80 active:scale-95 transition"
+        >
+          <span id="sortLabel">Cao đến thấp</span>
+          <span class="text-[9px]">▼</span>
+        </button>
+      </div>
+
+      <section id="deviceCardsContainer" class="flex flex-col gap-3">
+        <div data-group="adc" data-val="1420" class="device-card bg-[#14151a] border border-zinc-800/80 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-xl bg-amber-500 flex items-center justify-center text-white shrink-0">
+              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-bold text-white truncate">Công suất tải (W)</p>
+              <p id="devPowerStatus" class="text-xs font-semibold text-rose-500 mt-0.5">Tải cao • 1,420 W</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 shrink-0">
+            <div class="text-right tabular-nums">
+              <p id="devPowerKwh" class="text-sm font-bold text-white">128.4 <span class="text-xs font-normal text-zinc-400">kWh</span></p>
+              <p id="devPowerCost" class="text-[11px] text-zinc-400">264.5k ₫</p>
+            </div>
+            <button
+              type="button"
+              onclick="toggleChannel('power')"
+              id="sw-power"
+              class="w-12 h-7 rounded-full bg-blue-600 p-0.5 flex items-center justify-end transition-colors"
+            >
+              <span class="w-6 h-6 rounded-full bg-white text-blue-600 flex items-center justify-center shadow">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v9m6.36-6.36a9 9 0 11-12.72 0" />
+                </svg>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div data-group="adc" data-val="645" class="device-card bg-[#14151a] border border-zinc-800/80 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-xl bg-fuchsia-500 flex items-center justify-center text-white shrink-0 font-extrabold text-sm">
+              I<sub>AC</sub>
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-bold text-white truncate">ACS712-30A (GPIO 35)</p>
+              <p id="devCurrStatus" class="text-xs font-semibold text-emerald-400 mt-0.5">Bình thường • ADC 3.3V</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 shrink-0">
+            <div class="text-right tabular-nums">
+              <p id="devCurrVal" class="text-sm font-bold text-white">6.45 <span class="text-xs font-normal text-zinc-400">A</span></p>
+              <p class="text-[11px] text-zinc-400">Tối đa 30A</p>
+            </div>
+            <button
+              type="button"
+              onclick="toggleChannel('acs')"
+              id="sw-acs"
+              class="w-12 h-7 rounded-full bg-blue-600 p-0.5 flex items-center justify-end transition-colors"
+            >
+              <span class="w-6 h-6 rounded-full bg-white text-blue-600 flex items-center justify-center shadow">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v9m6.36-6.36a9 9 0 11-12.72 0" />
+                </svg>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div data-group="adc" data-val="221" class="device-card bg-[#14151a] border border-zinc-800/80 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-xl bg-blue-500 flex items-center justify-center text-white shrink-0 font-extrabold text-sm">
+              V<sub>AC</sub>
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-bold text-white truncate">ZMPT101B (GPIO 34)</p>
+              <p id="devVoltStatus" class="text-xs font-semibold text-emerald-400 mt-0.5">Bình thường • Cầu 10k/20k</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 shrink-0">
+            <div class="text-right tabular-nums">
+              <p id="devVoltVal" class="text-sm font-bold text-white">221.6 <span class="text-xs font-normal text-zinc-400">V</span></p>
+              <p class="text-[11px] text-zinc-400">220V AC</p>
+            </div>
+            <button
+              type="button"
+              onclick="toggleChannel('zmpt')"
+              id="sw-zmpt"
+              class="w-12 h-7 rounded-full bg-blue-600 p-0.5 flex items-center justify-end transition-colors"
+            >
+              <span class="w-6 h-6 rounded-full bg-white text-blue-600 flex items-center justify-center shadow">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v9m6.36-6.36a9 9 0 11-12.72 0" />
+                </svg>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div data-group="adc" data-val="50" class="device-card bg-[#14151a] border border-zinc-800/80 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-xl bg-cyan-500 flex items-center justify-center text-white shrink-0 font-extrabold text-xs">
+              50Hz
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-bold text-white truncate">Tần số &amp; LCD 16x2 I2C</p>
+              <p id="devFreqStatus" class="text-xs font-semibold text-emerald-400 mt-0.5">Bình thường • SDA21 SCL22</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 shrink-0">
+            <div class="text-right tabular-nums">
+              <p id="devFreqVal" class="text-sm font-bold text-white">50.0 <span class="text-xs font-normal text-zinc-400">Hz</span></p>
+              <p class="text-[11px] text-zinc-400">I2C 0x27</p>
+            </div>
+            <button
+              type="button"
+              onclick="toggleChannel('freq')"
+              id="sw-freq"
+              class="w-12 h-7 rounded-full bg-blue-600 p-0.5 flex items-center justify-end transition-colors"
+            >
+              <span class="w-6 h-6 rounded-full bg-white text-blue-600 flex items-center justify-center shadow">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v9m6.36-6.36a9 9 0 11-12.72 0" />
+                </svg>
+              </span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ĐIỀU KHIỂN NHANH Ở CUỐI MỤC THIẾT BỊ -->
+      <section class="pt-1">
+        <div class="flex items-center justify-between mb-2.5 px-0.5">
+          <h2 class="text-sm font-bold text-zinc-200">Điều khiển nhanh</h2>
+          <span class="text-[11px] text-zinc-500">ESP32 I2C &amp; Bảo vệ</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-3.5 flex flex-col justify-between min-h-[108px]">
+            <div class="flex items-center justify-between">
+              <div class="w-9 h-9 rounded-xl bg-amber-500 flex items-center justify-center text-white shadow-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
+                  <path d="M7 10h10M7 14h6" stroke-linecap="round" />
+                </svg>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked="true"
+                id="toggleLcdBtn"
+                onclick="toggleChannel('lcd')"
+                class="w-12 h-7 rounded-full bg-blue-600 p-0.5 flex items-center justify-end transition-colors duration-200"
+              >
+                <span class="w-6 h-6 rounded-full bg-white text-blue-600 flex items-center justify-center shadow">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v9m6.36-6.36a9 9 0 11-12.72 0" />
+                  </svg>
+                </span>
+              </button>
+            </div>
+            <div class="mt-3">
+              <p class="text-sm font-bold text-white truncate">LCD 16x2 I2C</p>
+              <p id="quickLcdSub" class="text-[11px] text-zinc-400 mt-0.5">Bật • Đèn nền 0x27</p>
+            </div>
+          </div>
+
+          <div class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-3.5 flex flex-col justify-between min-h-[108px]">
+            <div class="flex items-center justify-between">
+              <div class="w-9 h-9 rounded-xl bg-fuchsia-500 flex items-center justify-center text-white shadow-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked="false"
+                id="toggleGuardBtn"
+                onclick="toggleChannel('guard')"
+                class="w-12 h-7 rounded-full bg-zinc-800 p-0.5 flex items-center justify-start transition-colors duration-200"
+              >
+                <span class="w-6 h-6 rounded-full bg-zinc-600 text-zinc-300 flex items-center justify-center shadow">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v9m6.36-6.36a9 9 0 11-12.72 0" />
+                  </svg>
+                </span>
+              </button>
+            </div>
+            <div class="mt-3">
+              <p class="text-sm font-bold text-white truncate">Ngắt quá tải</p>
+              <p id="quickGuardSub" class="text-[11px] text-zinc-400 mt-0.5">Tắt • Ngưỡng 3.5kW</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- MÀN HÌNH 3: THỐNG KÊ & PHÂN TÍCH -->
+    <main id="tab-insights" class="tab-panel hidden flex-col gap-4">
+      <header class="flex items-center gap-3 pt-1">
+        <button
+          type="button"
+          onclick="switchTab('home')"
+          aria-label="Quay lại"
+          class="w-10 h-10 rounded-full bg-[#14151a] border border-zinc-800/90 flex items-center justify-center text-zinc-200 hover:border-zinc-700 active:scale-95 transition"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <h1 class="text-lg font-bold text-white">Thống kê &amp; Phân tích</h1>
+      </header>
+
+      <div class="grid grid-cols-4 gap-2">
+        <button
+          type="button"
+          data-tf="day"
+          onclick="setTimeframe('day')"
+          class="tf-pill py-2 rounded-full text-xs font-semibold bg-[#14151a] text-zinc-400 border border-zinc-800/80 transition"
+        >
+          Ngày
+        </button>
+        <button
+          type="button"
+          data-tf="week"
+          onclick="setTimeframe('week')"
+          class="tf-pill py-2 rounded-full text-xs font-semibold bg-[#14151a] text-zinc-400 border border-zinc-800/80 transition"
+        >
+          Tuần
+        </button>
+        <button
+          type="button"
+          data-tf="month"
+          onclick="setTimeframe('month')"
+          class="tf-pill py-2 rounded-full text-xs font-semibold bg-[#0f254a] text-blue-400 border border-blue-500/30 transition"
+        >
+          Tháng
+        </button>
+        <button
+          type="button"
+          data-tf="year"
+          onclick="setTimeframe('year')"
+          class="tf-pill py-2 rounded-full text-xs font-semibold bg-[#14151a] text-zinc-400 border border-zinc-800/80 transition"
+        >
+          Năm
+        </button>
+      </div>
+
+      <section>
+        <p class="text-sm font-medium text-zinc-300">Sản lượng tiêu thụ</p>
+
+        <div class="flex items-start justify-between mt-1.5">
+          <div>
+            <div class="flex items-baseline gap-1 tabular-nums">
+              <span id="insightMainKwh" class="text-[30px] font-extrabold text-white tracking-tight leading-none">128.4</span>
+              <span class="text-sm font-semibold text-zinc-300">kWh</span>
+            </div>
+            <p id="insightPeriodLabel" class="text-[11px] text-zinc-500 mt-1">Tháng hiện tại (Lưu NVS Flash)</p>
+          </div>
+
+          <div class="text-right tabular-nums">
+            <p id="insightDeltaVal" class="text-sm font-extrabold text-emerald-400">-12%</p>
+            <p id="insightDeltaSub" class="text-[11px] text-zinc-500 mt-0.5">so với tháng trước</p>
+          </div>
+        </div>
+
+        <div class="mt-4">
+          <svg viewBox="0 0 350 205" class="w-full h-auto overflow-visible">
+            <defs>
+              <linearGradient id="navyBarGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#172554" stop-opacity="0.95" />
+                <stop offset="65%" stop-color="#0c1224" stop-opacity="0.85" />
+                <stop offset="100%" stop-color="#090a0f" stop-opacity="0.3" />
+              </linearGradient>
+              <filter id="topCapGlow" x="-30%" y="-150%" width="160%" height="400%">
+                <feGaussianBlur stdDeviation="2.2" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            <text id="yLbl4" x="28" y="18" text-anchor="end" class="fill-zinc-500 text-[10px] tabular-nums">200</text>
+            <text id="yLbl3" x="28" y="60" text-anchor="end" class="fill-zinc-500 text-[10px] tabular-nums">150</text>
+            <text id="yLbl2" x="28" y="102" text-anchor="end" class="fill-zinc-500 text-[10px] tabular-nums">100</text>
+            <text id="yLbl1" x="28" y="144" text-anchor="end" class="fill-zinc-500 text-[10px] tabular-nums">50</text>
+            <text x="28" y="182" text-anchor="end" class="fill-zinc-500 text-[10px] tabular-nums">0</text>
+
+            <g id="insightsBarsGroup"></g>
+          </svg>
+        </div>
+      </section>
+
+      <section class="flex flex-col gap-2.5">
+        <div class="flex items-center justify-between px-0.5">
+          <h2 class="text-sm font-bold text-zinc-200">Gợi ý thông minh</h2>
+          <button
+            type="button"
+            onclick="switchTab('profile')"
+            class="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 hover:text-zinc-200 transition"
+          >
+            <span>Xem tất cả</span>
+            <span class="text-[9px]">▶</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onclick="switchTab('devices')"
+          class="w-full text-left bg-[#14151a] border border-zinc-800/80 rounded-2xl p-3.5 flex items-center justify-between gap-3 hover:border-zinc-700 transition"
+        >
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shrink-0 mt-0.5">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2l1.8 4.6L18.4 8.4l-4.6 1.8L12 14.8l-1.8-4.6L5.6 8.4l4.6-1.8L12 2z" />
+              </svg>
+            </div>
+            <div>
+              <p class="text-sm font-bold text-white">Tiết kiệm 12% tháng này</p>
+              <p class="text-xs text-zinc-400 mt-0.5 leading-relaxed">
+                Điện năng tiêu thụ thấp hơn 17.8 kWh so với tháng trước (146.2 kWh).
+              </p>
+            </div>
+          </div>
+          <span class="text-zinc-500 text-xs shrink-0">›</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="switchTab('profile')"
+          class="w-full text-left bg-[#14151a] border border-zinc-800/80 rounded-2xl p-3.5 flex items-center justify-between gap-3 hover:border-zinc-700 transition"
+        >
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shrink-0 mt-0.5">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2l1.8 4.6L18.4 8.4l-4.6 1.8L12 14.8l-1.8-4.6L5.6 8.4l4.6-1.8L12 2z" />
+              </svg>
+            </div>
+            <div>
+              <p class="text-sm font-bold text-white">Bảo vệ ADC 3.3V &amp; Lưu Flash</p>
+              <p class="text-xs text-zinc-400 mt-0.5 leading-relaxed">
+                Dữ liệu được lưu vào NVS Flash mỗi 5 phút và tự động chốt sổ sang tháng mới qua NTP.
+              </p>
+            </div>
+          </div>
+          <span class="text-zinc-500 text-xs shrink-0">›</span>
+        </button>
+      </section>
+    </main>
+
+    <!-- MÀN HÌNH 4: CẤU HÌNH ESP32 & HIỆU CHUẨN -->
+    <main id="tab-profile" class="tab-panel hidden flex-col gap-4">
+      <header class="flex items-center gap-3 pt-1">
+        <button
+          type="button"
+          onclick="switchTab('home')"
+          aria-label="Quay lại"
+          class="w-10 h-10 rounded-full bg-[#14151a] border border-zinc-800/90 flex items-center justify-center text-zinc-200 hover:border-zinc-700 active:scale-95 transition"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <div>
+          <h1 class="text-lg font-bold text-white">Cấu hình ESP32 &amp; Hiệu chuẩn</h1>
+          <p class="text-xs text-zinc-400">ESP32 38-Pin • Bảo vệ ADC 3.3V</p>
+        </div>
+      </header>
+
+      <section class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-sm text-white">Sơ đồ chân &amp; Bảo vệ phần cứng</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-semibold text-[11px]">An toàn 3.3V</span>
+        </div>
+
+        <div class="flex items-center justify-between py-1.5 border-b border-zinc-800/80">
+          <span class="text-zinc-400">ZMPT101B (Điện áp AC)</span>
+          <span class="font-bold text-blue-400">GPIO 34 (ADC1_CH6)</span>
+        </div>
+
+        <div class="flex items-center justify-between py-1.5 border-b border-zinc-800/80">
+          <span class="text-zinc-400">ACS712-30A (Dòng điện AC)</span>
+          <span class="font-bold text-fuchsia-400">GPIO 35 (ADC1_CH7)</span>
+        </div>
+
+        <div class="flex items-center justify-between py-1.5 border-b border-zinc-800/80">
+          <span class="text-zinc-400">Mạch hạ áp &amp; kẹp áp ADC</span>
+          <span class="font-bold text-emerald-400">10kΩ / 20kΩ + Zener 3.3V</span>
+        </div>
+
+        <div class="flex items-center justify-between py-1.5 border-b border-zinc-800/80">
+          <span class="text-zinc-400">LCD 16x2 I2C (0x27)</span>
+          <span class="font-bold text-amber-400">SDA: GPIO 21 • SCL: GPIO 22</span>
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <span class="text-zinc-400">Đo tần số lưới &amp; NTP</span>
+          <span class="font-bold text-cyan-400">Zero-Crossing 50Hz • UTC+7</span>
+        </div>
+      </section>
+
+      <section class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white">Hiệu chuẩn V_CALIB &amp; I_CALIB</h2>
+          <span class="text-[11px] text-zinc-400">POST /api/calib</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="inputVCalib" class="block text-xs font-medium text-zinc-400 mb-1">V_CALIB (ZMPT101B)</label>
+            <input
+              id="inputVCalib"
+              type="number"
+              step="0.001"
+              value="0.255"
+              class="w-full px-3 py-2 rounded-xl bg-[#0c0d11] border border-zinc-800 text-sm font-bold text-white tabular-nums focus:outline-none focus:border-blue-500"
+            />
+          </div>
+          <div>
+            <label for="inputICalib" class="block text-xs font-medium text-zinc-400 mb-1">I_CALIB (ACS712-30A)</label>
+            <input
+              id="inputICalib"
+              type="number"
+              step="0.0001"
+              value="0.0183"
+              class="w-full px-3 py-2 rounded-xl bg-[#0c0d11] border border-zinc-800 text-sm font-bold text-white tabular-nums focus:outline-none focus:border-blue-500"
+            />
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onclick="saveCalibration()"
+          class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-[0_4px_16px_rgba(37,99,235,0.35)] active:scale-[0.99] transition"
+        >
+          Lưu thông số hiệu chuẩn
+        </button>
+      </section>
+
+      <section class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-xs font-bold text-white">Nguồn dữ liệu ESP32</p>
+            <p id="setupEndpointSub" class="text-[11px] text-zinc-400 mt-0.5">Tự động gọi GET /api/data (Dự phòng Demo)</p>
+          </div>
+          <button
+            type="button"
+            onclick="toggleMode()"
+            id="setupModeToggle"
+            class="px-3 py-1.5 rounded-xl bg-zinc-800 text-xs font-semibold text-zinc-200 hover:bg-zinc-700 transition"
+          >
+            Đổi Demo/Trực tiếp
+          </button>
+        </div>
+
+        <div class="pt-2.5 border-t border-zinc-800/80 flex items-center justify-between gap-2">
+          <div>
+            <p class="text-xs font-bold text-rose-400">Đặt lại điện năng tháng này</p>
+            <p class="text-[11px] text-zinc-400 mt-0.5">Đưa bộ đếm NVS tháng hiện tại về 0.00 kWh</p>
+          </div>
+          <button
+            type="button"
+            onclick="openResetModal()"
+            class="px-3.5 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs font-bold hover:bg-rose-500/25 active:scale-95 transition shrink-0"
+          >
+            Đặt lại kWh
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- THANH ĐIỀU HƯỚNG 4 TAB Ở DƯỚI -->
+    <nav aria-label="Điều hướng chính" class="fixed bottom-4 inset-x-0 mx-auto max-w-[390px] z-40 px-3">
+      <div class="bg-[#111216]/95 backdrop-blur-xl border border-zinc-800/90 rounded-full px-2 py-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.85)] grid grid-cols-4 items-center">
+        <button
+          type="button"
+          data-nav="home"
+          onclick="switchTab('home')"
+          class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-full bg-[#181b24] border border-zinc-700/70 text-blue-500 transition"
+        >
+          <svg class="w-4 h-4 mb-0.5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />
+          </svg>
+          <span class="text-[10px] font-semibold">Trang chủ</span>
+        </button>
+
+        <button
+          type="button"
+          data-nav="devices"
+          onclick="switchTab('devices')"
+          class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-full border border-transparent text-zinc-500 hover:text-zinc-300 transition"
+        >
+          <svg class="w-4 h-4 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="12" rx="2" />
+            <path stroke-linecap="round" d="M8 20h8M12 16v4" />
+          </svg>
+          <span class="text-[10px] font-medium">Thiết bị</span>
+        </button>
+
+        <button
+          type="button"
+          data-nav="insights"
+          onclick="switchTab('insights')"
+          class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-full border border-transparent text-zinc-500 hover:text-zinc-300 transition"
+        >
+          <svg class="w-4 h-4 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.6 4.2L17.8 8.8l-4.2 1.6L12 14.6l-1.6-4.2L6.2 8.8l4.2-1.6L12 3zm6.5 11l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z" />
+          </svg>
+          <span class="text-[10px] font-medium">Thống kê</span>
+        </button>
+
+        <button
+          type="button"
+          data-nav="profile"
+          onclick="switchTab('profile')"
+          class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-full border border-transparent text-zinc-500 hover:text-zinc-300 transition"
+        >
+          <svg class="w-4 h-4 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+          </svg>
+          <span class="text-[10px] font-medium">Cấu hình</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- HỘP THOẠI XÁC NHẬN ĐẶT LẠI kWh THÁNG -->
+    <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+      <div class="bg-[#14151a] border border-zinc-800 rounded-3xl max-w-xs w-full p-5 shadow-2xl">
+        <h3 class="text-base font-bold text-white">Đặt lại điện năng tháng này?</h3>
+        <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">
+          Chỉ số <strong id="resetModalVal" class="text-white">128.4 kWh</strong> trong NVS Flash của ESP32 sẽ được đặt lại về <strong class="text-white">0.00 kWh</strong>.
+        </p>
+        <div class="grid grid-cols-2 gap-2.5 mt-4">
+          <button
+            type="button"
+            onclick="closeResetModal()"
+            class="py-2 rounded-xl bg-zinc-800 text-xs font-semibold text-zinc-300"
+          >
+            Hủy
+          </button>
+          <button
+            type="button"
+            onclick="confirmResetKwh()"
+            class="py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white"
+          >
+            Xác nhận đặt lại
+          </button>
+        </div>
+      </div>
     </div>
 
-    <!-- TAB HẸN GIỜ -->
-    <div id="tab-timer" class="tab-view">
-      <div class="page-title">Hẹn giờ & Lịch tự động</div>
-
-      <div class="panel-card">
-        <div class="panel-title">1. Hẹn giờ đếm ngược (8 thiết bị)</div>
-        <div class="field">
-          <label>Chọn thiết bị (Relay 1 - 8)</label>
-          <select class="input-ctrl" id="timerChannel" onchange="syncTimerCancelBtn()"></select>
-        </div>
-        <div class="field">
-          <label>Thời gian đếm ngược (phút)</label>
-          <input type="number" class="input-ctrl" id="timerMinutes" min="1" max="10080" placeholder="Ví dụ: 5, 15, 30, 60...">
-        </div>
-        <div class="row-2">
-          <button class="btn-on" onclick="submitTimer(1)">Hẹn giờ BẬT</button>
-          <button class="btn-off" onclick="submitTimer(0)">Hẹn giờ TẮT</button>
-        </div>
-        <button class="btn-subtle" id="cancelTimerBtn" onclick="cancelTimer()" style="width:100%; margin-top:10px; display:none;">Hủy hẹn giờ</button>
-        <div class="feedback" id="timerFeedback"></div>
-      </div>
-
-      <div class="panel-card">
-        <div class="panel-title">2. Lịch hẹn lặp theo ngày trong tuần</div>
-        <div class="field">
-          <label>Chọn thiết bị</label>
-          <select class="input-ctrl" id="scheduleRelay"></select>
-        </div>
-        <div class="field">
-          <label>Giờ thực hiện (Giờ : Phút)</label>
-          <div class="row-2">
-            <input type="number" class="input-ctrl" id="scheduleHour" min="0" max="23" value="18">
-            <input type="number" class="input-ctrl" id="scheduleMinute" min="0" max="59" value="0">
-          </div>
-        </div>
-        <div class="field">
-          <label>Lặp lại vào các thứ</label>
-          <div class="days-grid">
-            <label><input type="checkbox" class="schedule-day" value="0"> CN</label>
-            <label><input type="checkbox" class="schedule-day" value="1" checked> T2</label>
-            <label><input type="checkbox" class="schedule-day" value="2" checked> T3</label>
-            <label><input type="checkbox" class="schedule-day" value="3" checked> T4</label>
-            <label><input type="checkbox" class="schedule-day" value="4" checked> T5</label>
-            <label><input type="checkbox" class="schedule-day" value="5" checked> T6</label>
-            <label><input type="checkbox" class="schedule-day" value="6"> T7</label>
-          </div>
-        </div>
-        <div class="row-2">
-          <button class="btn-on" onclick="saveWeeklySchedule(1)">Lưu lịch BẬT</button>
-          <button class="btn-off" onclick="saveWeeklySchedule(0)">Lưu lịch TẮT</button>
-        </div>
-        <div class="feedback" id="scheduleFeedback"></div>
-      </div>
-
-      <div class="panel-card">
-        <div class="panel-title">Danh sách lịch đang hoạt động</div>
-        <div id="weeklyScheduleList"><div class="info-box">Chưa có lịch hẹn lặp lại nào.</div></div>
-      </div>
-    </div>
-
-    <!-- TAB CÀI ĐẶT -->
-    <div id="tab-settings" class="tab-view">
-      <div class="page-title">Cài đặt GitHub & Thiết bị</div>
-
-      <div class="panel-card">
-        <div class="panel-title">Kết nối đồng bộ GitHub</div>
-        <div class="field">
-          <label>GitHub Owner (tên tài khoản / tổ chức)</label>
-          <input type="text" class="input-ctrl" id="ghOwner" placeholder="Ví dụ: dovan-toan">
-        </div>
-        <div class="field">
-          <label>Repository name</label>
-          <input type="text" class="input-ctrl" id="ghRepo" placeholder="Ví dụ: toan-smart-home">
-        </div>
-        <div class="row-2">
-          <div class="field" style="flex:2;">
-            <label>Đường dẫn file JSON</label>
-            <input type="text" class="input-ctrl" id="ghPath" value="state/device_state.json">
-          </div>
-          <div class="field" style="flex:1;">
-            <label>Nhánh</label>
-            <input type="text" class="input-ctrl" id="ghBranch" value="main">
-          </div>
-        </div>
-        <div class="field">
-          <label>Fine-grained Token (Contents: Read & Write)</label>
-          <input type="password" class="input-ctrl" id="ghToken" placeholder="github_pat_...">
-        </div>
-        <button class="btn-primary" onclick="saveGitHubConfig()">Lưu cấu hình GitHub</button>
-        <div class="feedback" id="ghFeedback"></div>
-      </div>
-
-      <div class="panel-card">
-        <div class="panel-title">Vị trí & Thời tiết</div>
-        <div class="field">
-          <label>Địa điểm hiển thị</label>
-          <input type="text" class="input-ctrl" id="locationField" maxlength="45" placeholder="Ví dụ: Hà Nội hoặc Tam Hồng, Phú Thọ">
-        </div>
-        <button class="btn-primary" onclick="saveLocation()">Lưu vị trí</button>
-        <div class="feedback" id="locFeedback"></div>
-      </div>
-
-      <div class="panel-card">
-        <div class="panel-title">Đổi tên 8 kênh thiết bị</div>
-        <div id="relayNameFields"></div>
-        <button class="btn-primary" onclick="saveNames()">Lưu tên thiết bị</button>
-        <div class="feedback" id="nameFeedback"></div>
-      </div>
-    </div>
-
-    <!-- TAB CÁ NHÂN -->
-    <div id="tab-profile" class="tab-view">
-      <div class="page-title">Thông tin hệ thống</div>
-      <div class="panel-card">
-        <div class="panel-title">Toan Smart Home • ESP32 + GitHub</div>
-        <div class="info-box" id="profileInfoBox">
-          Điều khiển 8 kênh qua trình duyệt web iPhone qua GitHub<br>
-          Trạng thái đồng bộ: Đang kiểm tra...
-        </div>
-      </div>
+    <!-- THÔNG BÁO NỔI -->
+    <div
+      id="toastEl"
+      class="fixed top-4 inset-x-0 mx-auto w-fit max-w-[90vw] z-50 px-4 py-2 rounded-full bg-[#181b24] border border-zinc-700/80 text-white text-xs font-semibold shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"
+    >
+      Thông báo
     </div>
   </div>
 
-  <nav class="bottom-nav">
-    <button class="nav-btn active" onclick="switchTab('home', this)">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5z"></path>
-      </svg>
-      <span>Trang chủ</span>
-    </button>
-    <button class="nav-btn" onclick="switchTab('timer', this)">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="4" width="18" height="17" rx="2.5"></rect>
-        <line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>
-      </svg>
-      <span>Hẹn giờ</span>
-    </button>
-    <button class="nav-btn" onclick="switchTab('settings', this)">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="3"></circle>
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-      </svg>
-      <span>Cài đặt</span>
-    </button>
-    <button class="nav-btn" onclick="switchTab('profile', this)">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="8" r="4"></circle><path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"></path>
-      </svg>
-      <span>Cá nhân</span>
-    </button>
-  </nav>
-
   <script>
-    const NUM_RELAYS = 8;
-    const STORAGE_KEY = 'toan_smarthome_gh_cfg_v1';
-
-    let state = {
-      weatherTemp: 28,
-      weatherDesc: 'Có mây',
-      location: 'Hà Nội',
-      dateStr: 'CN, 22/11/2026',
-      weatherHum: 72,
-      clockHm: '12:17',
-      relays: [true, true, false, true, true, true, false, true],
-      names: ['Biển LED', 'Bóng điện 1', 'Phòng Khách', 'Quạt', 'Phòng Ăn', 'Bàn làm việc', 'Máy bơm nước', 'Camera'],
-      timers: [0, 0, 0, 0, 0, 0, 0, 0],
-      timerTargets: [false, false, false, false, false, false, false, false],
-      schedules: []
+    const appState = {
+      activeTab: 'home',
+      forceDemo: false,
+      isLive: false,
+      wifiOnline: true,
+      manualOffline: false,
+      timeframe: 'month',
+      deviceFilter: 'all',
+      sortHighToLow: true,
+      vCalib: 0.255,
+      iCalib: 0.0183,
+      voltage: 221.6,
+      current: 6.45,
+      power: 1420,
+      frequency: 50.0,
+      pf: 0.97,
+      todayKwh: 2.4,
+      monthKwh: 128.4,
+      lastMonthKwh: 146.2,
+      totalAccumKwh: 1284.65,
+      dailyPowerSeries: [420, 360, 310, 290, 340, 520, 890, 1280, 1140, 1020, 1460, 1790, 1580, 1890, 1620, 1340, 1120, 1420],
+      switches: {
+        lcd: true,
+        guard: false,
+        power: true,
+        acs: true,
+        zmpt: true,
+        freq: true,
+      },
     };
 
-    let ghConfig = loadGhConfig();
-    let ghSha = '';
-    let isConnected = false;
-    let lockPollUntil = 0;
-    let pushQueue = Promise.resolve();
-    let settingsInitialized = false;
-    let timerSelectInitialized = false;
+    const insightSeries = {
+      day: {
+        total: '2.4',
+        delta: '-8%',
+        deltaSub: 'so với hôm qua',
+        period: 'Hôm nay (00:00 – hiện tại)',
+        maxY: 5,
+        labels: ['00h', '04h', '08h', '12h', '16h', '20h', 'Hiện tại'],
+        values: [0.6, 0.4, 1.3, 1.9, 2.8, 3.4, 2.4],
+      },
+      week: {
+        total: '18.7',
+        delta: '-12%',
+        deltaSub: 'so với tuần trước',
+        period: 'Tuần này (Thứ 2 – Chủ nhật)',
+        maxY: 30,
+        labels: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'],
+        values: [14.2, 7.6, 11.8, 9.1, 16.8, 8.2, 3.6],
+      },
+      month: {
+        total: '128.4',
+        delta: '-12%',
+        deltaSub: 'so với tháng trước',
+        period: 'Tháng hiện tại • Lưu Flash ESP32',
+        maxY: 200,
+        labels: ['T7', 'T8', 'T9', 'T10', 'T11', 'T12', 'Nay'],
+        values: [152, 134, 168, 145, 174, 146.2, 128.4],
+      },
+      year: {
+        total: '1,540',
+        delta: '-6%',
+        deltaSub: 'so với năm trước',
+        period: 'Tổng điện năng năm nay (kWh)',
+        maxY: 2200,
+        labels: ['Q1', 'T5', 'T7', 'T9', 'T10', 'T11', 'Nay'],
+        values: [1180, 1320, 1790, 1480, 1610, 1440, 1540],
+      },
+    };
 
-    function loadGhConfig() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch (e) {}
-      return { owner: '', repo: '', path: 'state/device_state.json', branch: 'main', token: '' };
+    function isDeviceOnline() {
+      if (appState.manualOffline) return false;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+      return appState.wifiOnline;
     }
 
-    function saveGhConfigToStorage() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(ghConfig));
-    }
+    function updateConnectionBadge() {
+      const online = isDeviceOnline();
+      const btn = document.getElementById('deviceConnBtn');
+      const visual = document.getElementById('connStatusVisual');
+      const text = document.getElementById('connStatusText');
+      if (!btn || !visual || !text) return;
 
-    function hasGhConfig() {
-      return Boolean(ghConfig.owner && ghConfig.repo && ghConfig.path && ghConfig.token);
-    }
-
-    function utf8ToBase64(str) {
-      const bytes = new TextEncoder().encode(str);
-      let bin = '';
-      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      return btoa(bin);
-    }
-
-    function base64ToUtf8(b64) {
-      const clean = b64.replace(/\s+/g, '');
-      const bin = atob(clean);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new TextDecoder().decode(bytes);
-    }
-
-    function getDeviceSvg(idx, isOn) {
-      switch (idx) {
-        case 0:
-          return `<svg width="64" height="44" viewBox="0 0 68 48" fill="none">
-            <defs><radialGradient id="ceilBeam" cx="50%" cy="22%" r="75%"><stop offset="0%" stop-color="#FFFBEB" stop-opacity="${isOn ? '0.95' : '0.15'}"/><stop offset="55%" stop-color="#FDE047" stop-opacity="${isOn ? '0.45' : '0'}"/><stop offset="100%" stop-color="#FDE047" stop-opacity="0"/></radialGradient></defs>
-            ${isOn ? '<ellipse cx="34" cy="27" rx="28" ry="18" fill="url(#ceilBeam)"/>' : ''}
-            <ellipse cx="34" cy="16" rx="23" ry="8.5" fill="#1F2028" stroke="#6B7280" stroke-width="1.4"/>
-            <ellipse cx="34" cy="17.5" rx="18" ry="6" fill="${isOn ? '#FFFDF0' : '#4B505C'}"/>
-          </svg>`;
-        case 1:
-          return `<svg width="48" height="46" viewBox="0 0 52 52" fill="none">
-            <defs><radialGradient id="bulbGlow" cx="50%" cy="42%" r="52%"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="${isOn ? '0.92' : '0'}"/><stop offset="100%" stop-color="#FEF08A" stop-opacity="0"/></radialGradient></defs>
-            ${isOn ? '<circle cx="26" cy="21" r="21" fill="url(#bulbGlow)"/>' : ''}
-            <path d="M26 5C17.2 5 10 12.2 10 21c0 5.8 3.1 10.9 7.8 13.7 1.4.8 2.2 2.3 2.2 3.9V40h12v-1.4c0-1.6.8-3.1 2.2-3.9C38.9 31.9 42 26.8 42 21 42 12.2 34.8 5 26 5z" fill="${isOn ? '#F8FAFC' : '#525663'}"/>
-            <ellipse cx="21" cy="16" rx="3.4" ry="6.2" transform="rotate(-18 21 16)" fill="#FFFFFF" opacity="${isOn ? '0.85' : '0.2'}"/>
-            <rect x="20.5" y="40" width="11" height="7" rx="2" fill="#9CA3AF"/>
-          </svg>`;
-        case 2:
-          return `<svg width="64" height="44" viewBox="0 0 68 48" fill="none">
-            <path d="M13 13a5 5 0 0 1 5-5h32a5 5 0 0 1 5 5v12H13V13z" fill="#D1D5DB"/>
-            <line x1="34" y1="8" x2="34" y2="25" stroke="#9CA3AF" stroke-width="1.5"/>
-            <rect x="7" y="18" width="8.5" height="15" rx="3.5" fill="#E5E7EB"/><rect x="52.5" y="18" width="8.5" height="15" rx="3.5" fill="#E5E7EB"/>
-            <rect x="14" y="24" width="40" height="9" rx="3" fill="#F3F4F6"/>
-            <rect x="14" y="33" width="3.5" height="7" rx="1.2" fill="#D97706"/><rect x="50.5" y="33" width="3.5" height="7" rx="1.2" fill="#D97706"/>
-          </svg>`;
-        case 3:
-          return `<svg width="48" height="46" viewBox="0 0 54 54" fill="none">
-            <circle cx="27" cy="21" r="16.5" stroke="${isOn ? '#BAE6FD' : '#6B7280'}" stroke-width="1.8" fill="rgba(14, 165, 233, ${isOn ? '0.16' : '0.03'})"/>
-            <path d="M27 21L22 9.5C25 8 29 8 32 9.5L27 21Z" fill="${isOn ? '#38BDF8' : '#64748B'}"/>
-            <path d="M27 21L38.5 25C38.5 28.5 36.4 31.5 33.4 33L27 21Z" fill="${isOn ? '#0EA5E9' : '#475569'}"/>
-            <path d="M27 21L15.5 25C15.5 28.5 17.6 31.5 20.6 33L27 21Z" fill="${isOn ? '#7DD3FC' : '#94A3B8'}"/>
-            <circle cx="27" cy="21" r="3.6" fill="#F8FAFC"/>
-            <rect x="25" y="37.5" width="4" height="9" fill="#CBD5E1"/><ellipse cx="27" cy="47.5" rx="11" ry="3.2" fill="#E2E8F0"/>
-          </svg>`;
-        case 4:
-          return `<svg width="64" height="44" viewBox="0 0 68 48" fill="none">
-            <rect x="9" y="10" width="9" height="16" rx="2" fill="#D97706"/><rect x="50" y="10" width="9" height="16" rx="2" fill="#D97706"/>
-            <rect x="19" y="21" width="30" height="4" rx="1.5" fill="#FBBF24"/><rect x="32.2" y="25" width="3.6" height="15" fill="#D97706"/>
-            <rect x="10" y="25" width="2.6" height="15" fill="#B45309"/><rect x="16" y="25" width="2.6" height="15" fill="#B45309"/>
-            <rect x="50" y="25" width="2.6" height="15" fill="#B45309"/><rect x="56" y="25" width="2.6" height="15" fill="#B45309"/>
-          </svg>`;
-        case 5:
-          return `<svg width="56" height="46" viewBox="0 0 62 52" fill="none">
-            <ellipse cx="24" cy="44" rx="12" ry="3.2" fill="#D97706"/>
-            <path d="M24 43L32 25L22 13" stroke="#F59E0B" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M18 12L34 8L41 19L23 22L18 12Z" fill="#27272A" stroke="#71717A" stroke-width="1.4"/>
-            <path d="M33 20.5L47 42H27L33 20.5Z" fill="#FDE047" opacity="${isOn ? '0.68' : '0.08'}"/>
-          </svg>`;
-        case 6:
-          return `<svg width="62" height="44" viewBox="0 0 68 48" fill="none">
-            <rect x="16" y="13" width="30" height="22" rx="6" fill="${isOn ? '#2563EB' : '#1D4ED8'}" stroke="#93C5FD" stroke-width="1.3"/>
-            <line x1="22" y1="18" x2="40" y2="18" stroke="#DBEAFE" stroke-width="1.5"/>
-            <line x1="22" y1="24" x2="40" y2="24" stroke="#DBEAFE" stroke-width="1.5"/>
-            <line x1="22" y1="30" x2="40" y2="30" stroke="#DBEAFE" stroke-width="1.5"/>
-            <rect x="27" y="8" width="8" height="5" rx="1.5" fill="#60A5FA"/>
-            <rect x="46" y="19" width="8" height="10" rx="2" fill="#3B82F6"/>
-            <rect x="18" y="35" width="26" height="4" rx="1.5" fill="#1E3A8A"/>
-          </svg>`;
-        default:
-          return `<svg width="56" height="44" viewBox="0 0 64 48" fill="none">
-            <path d="M14 23c0-7 6-12 15-12h12c6 0 10 4 10 10v7c0 4-3 7-7 7H22c-5 0-8-3-8-12z" fill="#E5E7EB"/>
-            <circle cx="41" cy="25" r="7.5" fill="#1F2937" stroke="#9CA3AF" stroke-width="1.6"/>
-            <circle cx="41" cy="25" r="3.4" fill="${isOn ? '#38BDF8' : '#4B5563'}"/>
-            <rect x="19" y="35" width="12" height="6" rx="2" fill="#D1D5DB"/>
-          </svg>`;
-      }
-    }
-
-    function escapeHtml(s) {
-      const d = document.createElement('div');
-      d.innerText = String(s || '');
-      return d.innerHTML;
-    }
-
-    function switchTab(tabName, btnEl) {
-      document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById('tab-' + tabName).classList.add('active');
-      if (btnEl) btnEl.classList.add('active');
-
-      if (tabName === 'timer') {
-        populateTimerChannels();
-        renderScheduleList();
-      } else if (tabName === 'settings') {
-        populateSettingsFields();
-      } else if (tabName === 'profile') {
-        renderProfileBox();
-      }
-    }
-
-    function updateWifiIndicatorUI(connected) {
-      const box = document.getElementById('wifiIndicator');
-      const halo = document.getElementById('ledHalo');
-      const rays = document.getElementById('ledRays');
-      const ring = document.getElementById('ledRing');
-      const txt = document.getElementById('wifiLedText');
-
-      if (connected) {
-        box.classList.remove('offline');
-        halo.setAttribute('fill', 'url(#ledGlowGreen)');
-        rays.setAttribute('stroke', '#22E53B');
-        ring.setAttribute('fill', '#16A34A');
-        ring.setAttribute('stroke', '#86EFAC');
-        txt.innerHTML = 'Kết nối<br>WiFi';
+      if (online) {
+        btn.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0a2418] border border-emerald-500/35 text-emerald-400 text-xs font-bold shrink-0 active:scale-95 transition';
+        visual.innerHTML = `
+          <span class="w-4 h-4 rounded-full border-2 border-emerald-400/85 flex items-center justify-center shadow-[0_0_8px_rgba(52,211,153,0.65)]">
+            <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+          </span>
+        `;
+        text.textContent = 'thiết bị online';
       } else {
-        box.classList.add('offline');
-        halo.setAttribute('fill', 'url(#ledGlowWarn)');
-        rays.setAttribute('stroke', '#FACC15');
-        ring.setAttribute('fill', '#D97706');
-        ring.setAttribute('stroke', '#FDE047');
-        txt.innerHTML = 'Chờ cấu hình<br>GitHub';
+        btn.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#2a0c12] border border-rose-500/45 text-rose-400 text-xs font-bold shrink-0 active:scale-95 transition';
+        visual.innerHTML = `
+          <span class="w-3.5 h-3.5 rounded-full bg-rose-500 shadow-[0_0_10px_#f43f5e] offline-blink"></span>
+        `;
+        text.textContent = 'ngoại tuyến';
       }
     }
 
-    function renderHome() {
-      updateWifiIndicatorUI(isConnected);
-      document.getElementById('weatherTemp').innerText = `${Math.round(Number(state.weatherTemp ?? 28))}°C`;
-      document.getElementById('weatherCond').innerText = state.weatherDesc || 'Có mây';
-      document.getElementById('locationText').innerText = state.location || 'Hà Nội';
-      document.getElementById('locationText').title = state.location || 'Hà Nội';
-      document.getElementById('dateText').innerText = state.dateStr || 'CN, 22/11/2026';
-      document.getElementById('outdoorHumText').innerText = `Độ ẩm: ${Number(state.weatherHum ?? 72)}%`;
-      document.getElementById('clockText').innerText = state.clockHm || '12:17';
-
-      const grid = document.getElementById('relayGrid');
-      grid.innerHTML = '';
-      let onCount = 0;
-
-      for (let idx = 0; idx < NUM_RELAYS; idx++) {
-        const st = Boolean(state.relays[idx]);
-        if (st) onCount++;
-        const name = state.names[idx] || `Thiết bị ${idx + 1}`;
-        const rem = Number(state.timers[idx] || 0);
-        const target = state.timerTargets[idx] ? 'BẬT' : 'TẮT';
-
-        const card = document.createElement('div');
-        card.className = 'relay-card';
-        card.innerHTML = `
-          <div class="relay-top">
-            <div class="relay-icon-box" onclick="toggleRelay(${idx})">${getDeviceSvg(idx, st)}</div>
-            <label class="switch">
-              <input type="checkbox" ${st ? 'checked' : ''} onchange="toggleRelay(${idx})">
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="relay-meta">
-            <div class="relay-title">${escapeHtml(name)}</div>
-            ${rem > 0 ? `<span class="timer-badge">${rem}p → ${target}</span>` : ''}
-          </div>`;
-        grid.appendChild(card);
-      }
-
-      document.getElementById('masterBtnText').innerText = (onCount > 0) ? 'Tắt tất cả thiết bị' : 'Bật tất cả thiết bị';
+    function toggleWifiConnection() {
+      appState.manualOffline = !isDeviceOnline();
+      updateConnectionBadge();
+      showToast(isDeviceOnline() ? 'WiFi đã kết nối • thiết bị online' : 'Mất kết nối WiFi • Đang báo ngoại tuyến');
     }
 
-    function renderProfileBox() {
-      document.getElementById('profileInfoBox').innerHTML =
-        `<b>Repo:</b> ${escapeHtml(ghConfig.owner || '-')}/${escapeHtml(ghConfig.repo || '-')}<br>` +
-        `<b>File đồng bộ:</b> ${escapeHtml(ghConfig.path || 'state/device_state.json')}<br>` +
-        `<b>Trạng thái:</b> ${isConnected ? 'Đã kết nối GitHub' : 'Chưa cấu hình / Chờ đồng bộ'}`;
-    }
-
-    function contentsApiUrl() {
-      const cleanPath = String(ghConfig.path || 'state/device_state.json').replace(/^\/+/, '');
-      return `https://api.github.com/repos/${encodeURIComponent(ghConfig.owner)}/${encodeURIComponent(ghConfig.repo)}/contents/${cleanPath}`;
-    }
-
-    async function pullFromGitHub(force = false) {
-      if (!hasGhConfig()) {
-        isConnected = false;
-        renderHome();
-        return;
-      }
-      if (!force && Date.now() < lockPollUntil) return;
-
-      try {
-        const branch = encodeURIComponent(ghConfig.branch || 'main');
-        const res = await fetch(`${contentsApiUrl()}?ref=${branch}&t=${Date.now()}`, {
-          headers: {
-            'Authorization': `Bearer ${ghConfig.token}`,
-            'Accept': 'application/vnd.github+json'
-          },
-          cache: 'no-store'
-        });
-
-        if (!res.ok) {
-          isConnected = false;
-          renderHome();
-          return;
-        }
-
-        const data = await res.json();
-        ghSha = data.sha || ghSha;
-        if (data.content) {
-          const decoded = JSON.parse(base64ToUtf8(data.content));
-          if (Date.now() >= lockPollUntil || force) {
-            state = {
-              ...state,
-              ...decoded,
-              relays: Array.isArray(decoded.relays) && decoded.relays.length === NUM_RELAYS ? decoded.relays : state.relays,
-              names: Array.isArray(decoded.names) && decoded.names.length === NUM_RELAYS ? decoded.names : state.names,
-              timers: Array.isArray(decoded.timers) && decoded.timers.length === NUM_RELAYS ? decoded.timers : state.timers,
-              timerTargets: Array.isArray(decoded.timerTargets) && decoded.timerTargets.length === NUM_RELAYS ? decoded.timerTargets : state.timerTargets,
-              schedules: Array.isArray(decoded.schedules) ? decoded.schedules : (state.schedules || [])
-            };
-          }
-        }
-        isConnected = true;
-        renderHome();
-        syncTimerCancelBtn();
-        renderScheduleList();
-      } catch (e) {
-        isConnected = false;
-        renderHome();
-      }
-    }
-
-    function enqueuePushToGitHub(message = 'Update state from iPhone web') {
-      lockPollUntil = Date.now() + 2200;
-      renderHome();
-
-      pushQueue = pushQueue.then(async () => {
-        if (!hasGhConfig()) return;
-        for (let attempt = 0; attempt < 2; attempt++) {
-          if (!ghSha) {
-            await pullFromGitHub(true);
-          }
-          const payload = {
-            message,
-            content: utf8ToBase64(JSON.stringify(state, null, 2)),
-            branch: ghConfig.branch || 'main',
-            ...(ghSha ? { sha: ghSha } : {})
-          };
-          const res = await fetch(contentsApiUrl(), {
-            method: 'PUT',
-            headers: {
-              'Authorization': `Bearer ${ghConfig.token}`,
-              'Accept': 'application/vnd.github+json',
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(payload)
-          });
-          if (res.ok) {
-            const out = await res.json();
-            if (out.content && out.content.sha) ghSha = out.content.sha;
-            isConnected = true;
-            return;
-          }
-          if (res.status === 409) {
-            ghSha = '';
-            await pullFromGitHub(true);
-          } else {
-            break;
-          }
-        }
-      }).catch(() => {});
-      return pushQueue;
-    }
-
-    function toggleRelay(idx) {
-      state.relays[idx] = !state.relays[idx];
-      state.timers[idx] = 0;
-      enqueuePushToGitHub(`Toggle relay ${idx + 1}`);
-    }
-
-    function toggleAllDevices() {
-      const anyOn = state.relays.some(Boolean);
-      const next = !anyOn;
-      state.relays = state.relays.map(() => next);
-      state.timers = state.timers.map(() => 0);
-      enqueuePushToGitHub(next ? 'Turn all ON' : 'Turn all OFF');
-    }
-
-    function populateTimerChannels() {
-      const sel1 = document.getElementById('timerChannel');
-      const sel2 = document.getElementById('scheduleRelay');
-      const prev1 = sel1.value;
-      const prev2 = sel2.value;
-      sel1.innerHTML = '';
-      sel2.innerHTML = '';
-      for (let i = 0; i < NUM_RELAYS; i++) {
-        const label = `Relay ${i + 1} - ${state.names[i] || ('Kênh ' + (i + 1))}`;
-        sel1.add(new Option(label, i));
-        sel2.add(new Option(label, i));
-      }
-      if (timerSelectInitialized) {
-        sel1.value = prev1;
-        sel2.value = prev2;
-      }
-      timerSelectInitialized = true;
-      syncTimerCancelBtn();
-    }
-
-    function syncTimerCancelBtn() {
-      const sel = document.getElementById('timerChannel');
-      if (!sel) return;
-      const idx = parseInt(sel.value || '0', 10);
-      const rem = Number(state.timers[idx] || 0);
-      const btn = document.getElementById('cancelTimerBtn');
-      if (rem > 0) {
-        btn.style.display = 'block';
-        btn.innerText = `Hủy hẹn giờ đang chạy (còn ${rem} phút)`;
-      } else {
-        btn.style.display = 'none';
-      }
-    }
-
-    function submitTimer(target) {
-      const idx = parseInt(document.getElementById('timerChannel').value, 10);
-      const mins = parseInt(document.getElementById('timerMinutes').value, 10);
-      if (!mins || mins < 1) {
-        document.getElementById('timerFeedback').innerText = 'Vui lòng nhập số phút >= 1';
-        return;
-      }
-      state.timers[idx] = mins;
-      state.timerTargets[idx] = Boolean(target);
-      document.getElementById('timerFeedback').innerText = `Đã đặt hẹn giờ ${mins} phút cho Relay ${idx + 1}.`;
-      enqueuePushToGitHub(`Set timer R${idx + 1}`);
-    }
-
-    function cancelTimer() {
-      const idx = parseInt(document.getElementById('timerChannel').value, 10);
-      state.timers[idx] = 0;
-      document.getElementById('timerFeedback').innerText = 'Đã hủy hẹn giờ.';
-      enqueuePushToGitHub(`Cancel timer R${idx + 1}`);
-    }
-
-    function saveWeeklySchedule(target) {
-      const days = [...document.querySelectorAll('.schedule-day:checked')].reduce((m, el) => m | (1 << Number(el.value)), 0);
-      const relay = Number(document.getElementById('scheduleRelay').value);
-      const hour = Number(document.getElementById('scheduleHour').value);
-      const minute = Number(document.getElementById('scheduleMinute').value);
-      if (!days) {
-        document.getElementById('scheduleFeedback').innerText = 'Hãy chọn ít nhất 1 ngày trong tuần.';
-        return;
-      }
-      if (!Array.isArray(state.schedules)) state.schedules = [];
-      state.schedules.push({
-        id: Date.now(),
-        enabled: true,
-        relay,
-        days,
-        hour,
-        minute,
-        on: Boolean(target)
+    function switchTab(tab) {
+      appState.activeTab = tab;
+      document.querySelectorAll('.tab-panel').forEach((panel) => {
+        const show = panel.id === 'tab-' + tab;
+        panel.classList.toggle('hidden', !show);
+        panel.classList.toggle('flex', show);
       });
-      renderScheduleList();
-      document.getElementById('scheduleFeedback').innerText = 'Đã lưu lịch hẹn.';
-      enqueuePushToGitHub('Save weekly schedule');
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const active = btn.dataset.nav === tab;
+        if (active) {
+          btn.className = 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-full bg-[#181b24] border border-zinc-700/70 text-blue-500 transition';
+        } else {
+          btn.className = 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-full border border-transparent text-zinc-500 hover:text-zinc-300 transition';
+        }
+      });
+
+      if (tab === 'insights') renderInsightsBars();
+      if (tab === 'devices') updateDonutRing();
+      if (tab === 'home') {
+        updateArcGauge();
+        renderDailyPowerChart();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function deleteWeeklySchedule(id) {
-      state.schedules = (state.schedules || []).filter(s => s.id !== id);
-      renderScheduleList();
-      enqueuePushToGitHub('Delete weekly schedule');
+    function showToast(msg) {
+      const el = document.getElementById('toastEl');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('opacity-0'), 2400);
     }
 
-    function renderScheduleList() {
-      const box = document.getElementById('weeklyScheduleList');
-      if (!box) return;
-      const days = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-      const active = (state.schedules || []).filter(s => s.enabled);
-      if (!active.length) {
-        box.innerHTML = '<div class="info-box" style="margin:0;">Chưa có lịch hẹn lặp lại nào.</div>';
+    function toggleAlertBanner() {
+      const stateStr = isDeviceOnline() ? 'Online' : 'Ngoại tuyến';
+      showToast(`${stateStr}: ${appState.voltage.toFixed(1)}V • ${appState.current.toFixed(2)}A • ${appState.frequency.toFixed(1)}Hz`);
+    }
+
+    function updateArcGauge() {
+      const maxKwh = 5.0;
+      const ratio = Math.max(0.04, Math.min(1, appState.todayKwh / maxKwh));
+      const arcLength = 370.7;
+      const offset = arcLength * (1 - ratio);
+
+      const path = document.getElementById('arcActivePath');
+      if (path) {
+        path.setAttribute('stroke-dasharray', arcLength.toFixed(1));
+        path.setAttribute('stroke-dashoffset', offset.toFixed(1));
+      }
+
+      const theta = Math.PI * (1 - ratio);
+      const kx = 150 + 118 * Math.cos(theta);
+      const ky = 142 - 118 * Math.sin(theta);
+      const knob = document.getElementById('arcKnob');
+      if (knob) {
+        knob.setAttribute('transform', `translate(${kx.toFixed(1)}, ${ky.toFixed(1)})`);
+      }
+    }
+
+    function renderDailyPowerChart() {
+      const pts = [...appState.dailyPowerSeries];
+      if (pts.length > 0) {
+        pts[pts.length - 1] = Math.round(appState.power);
+      }
+
+      const maxVal = Math.max(2000, ...pts);
+      const stepY = maxVal / 4;
+      document.getElementById('pAxis4').textContent = Math.round(stepY * 4);
+      document.getElementById('pAxis3').textContent = Math.round(stepY * 3);
+      document.getElementById('pAxis2').textContent = Math.round(stepY * 2);
+      document.getElementById('pAxis1').textContent = Math.round(stepY * 1);
+
+      const leftX = 34;
+      const rightX = 352;
+      const topY = 10;
+      const baseY = 112;
+      const spanX = rightX - leftX;
+      const spanY = baseY - topY;
+
+      const coords = pts.map((val, idx) => {
+        const x = leftX + (idx / Math.max(1, pts.length - 1)) * spanX;
+        const ratio = Math.max(0, Math.min(1, val / maxVal));
+        const y = baseY - ratio * spanY;
+        return [x, y];
+      });
+
+      const lineD = coords
+        .map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`)
+        .join(' ');
+      const areaD = `${lineD} L ${rightX} ${baseY} L ${leftX} ${baseY} Z`;
+
+      const lineEl = document.getElementById('dailyPowerLine');
+      const areaEl = document.getElementById('dailyPowerArea');
+      if (lineEl) lineEl.setAttribute('d', lineD);
+      if (areaEl) areaEl.setAttribute('d', areaD);
+    }
+
+    function updateDonutRing() {
+      const circ = 2 * Math.PI * 74;
+      const p1 = Math.min(48, Math.max(25, Math.round((appState.power / 3500) * 65)));
+      const p2 = 20;
+      const p3 = 15;
+      const p4 = 10;
+      const p5 = Math.max(7, 100 - p1 - p2 - p3 - p4);
+
+      const shares = [p1, p2, p3, p4, p5];
+      let acc = 0;
+      shares.forEach((pct, idx) => {
+        const seg = document.getElementById('donutSeg' + (idx + 1));
+        const len = (pct / 100) * circ;
+        if (seg) {
+          seg.setAttribute('stroke-dasharray', `${len.toFixed(1)} ${circ.toFixed(1)}`);
+          seg.setAttribute('stroke-dashoffset', (-acc).toFixed(1));
+        }
+        acc += len;
+      });
+
+      document.getElementById('legShare1').textContent = p1 + '%';
+      document.getElementById('legShare2').textContent = p2 + '%';
+      document.getElementById('legShare3').textContent = p3 + '%';
+      document.getElementById('legShare4').textContent = p4 + '%';
+      document.getElementById('legShare5').textContent = p5 + '%';
+    }
+
+    function setTimeframe(tf) {
+      appState.timeframe = tf;
+      document.querySelectorAll('.tf-pill').forEach((btn) => {
+        const active = btn.dataset.tf === tf;
+        btn.className = active
+          ? 'tf-pill py-2 rounded-full text-xs font-semibold bg-[#0f254a] text-blue-400 border border-blue-500/30 transition'
+          : 'tf-pill py-2 rounded-full text-xs font-semibold bg-[#14151a] text-zinc-400 border border-zinc-800/80 transition';
+      });
+      renderInsightsBars();
+    }
+
+    function renderInsightsBars() {
+      const ds = insightSeries[appState.timeframe] || insightSeries.month;
+      const vals = [...ds.values];
+
+      if (appState.timeframe === 'month') {
+        vals[vals.length - 1] = Number(appState.monthKwh.toFixed(1));
+        document.getElementById('insightMainKwh').textContent = appState.monthKwh.toFixed(1);
+      } else if (appState.timeframe === 'day') {
+        vals[vals.length - 1] = Number(appState.todayKwh.toFixed(1));
+        document.getElementById('insightMainKwh').textContent = appState.todayKwh.toFixed(1);
+      } else {
+        document.getElementById('insightMainKwh').textContent = ds.total;
+      }
+
+      document.getElementById('insightPeriodLabel').textContent = ds.period;
+      document.getElementById('insightDeltaVal').textContent = ds.delta;
+      document.getElementById('insightDeltaSub').textContent = ds.deltaSub;
+
+      const maxVal = Math.max(ds.maxY, ...vals);
+      document.getElementById('yLbl4').textContent = Math.round(maxVal);
+      document.getElementById('yLbl3').textContent = Math.round(maxVal * 0.75);
+      document.getElementById('yLbl2').textContent = Math.round(maxVal * 0.5);
+      document.getElementById('yLbl1').textContent = Math.round(maxVal * 0.25);
+
+      const group = document.getElementById('insightsBarsGroup');
+      if (!group) return;
+      group.innerHTML = '';
+
+      const baseY = 180;
+      const topY = 16;
+      const plotH = baseY - topY;
+      const startX = 40;
+      const totalW = 300;
+      const step = totalW / vals.length;
+      const barW = Math.min(28, step * 0.62);
+
+      vals.forEach((v, i) => {
+        const ratio = Math.max(0.05, Math.min(1, v / maxVal));
+        const h = ratio * plotH;
+        const x = startX + i * step + (step - barW) / 2;
+        const y = baseY - h;
+
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rect.setAttribute('x', x.toFixed(1));
+        rect.setAttribute('y', y.toFixed(1));
+        rect.setAttribute('width', barW.toFixed(1));
+        rect.setAttribute('height', h.toFixed(1));
+        rect.setAttribute('rx', '6');
+        rect.setAttribute('fill', 'url(#navyBarGrad)');
+        group.appendChild(rect);
+
+        const cap = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        cap.setAttribute('x1', (x + 2.5).toFixed(1));
+        cap.setAttribute('y1', (y + 1).toFixed(1));
+        cap.setAttribute('x2', (x + barW - 2.5).toFixed(1));
+        cap.setAttribute('y2', (y + 1).toFixed(1));
+        cap.setAttribute('stroke', '#3b82f6');
+        cap.setAttribute('stroke-width', '2.5');
+        cap.setAttribute('stroke-linecap', 'round');
+        cap.setAttribute('filter', 'url(#topCapGlow)');
+        group.appendChild(cap);
+
+        const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        lbl.setAttribute('x', (x + barW / 2).toFixed(1));
+        lbl.setAttribute('y', '198');
+        lbl.setAttribute('text-anchor', 'middle');
+        lbl.setAttribute('class', 'fill-zinc-400 text-[10px] font-medium');
+        lbl.textContent = ds.labels[i];
+        group.appendChild(lbl);
+      });
+    }
+
+    function setDeviceFilter(filter) {
+      appState.deviceFilter = filter;
+      document.querySelectorAll('.dev-filter-btn').forEach((btn) => {
+        const active = btn.dataset.filter === filter;
+        btn.className = active
+          ? 'dev-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#0f254a] text-blue-400 border border-blue-500/30 transition'
+          : 'dev-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#14151a] text-zinc-400 border border-zinc-800/80 transition';
+      });
+      document.querySelectorAll('.device-card').forEach((card) => {
+        const show = filter === 'all' || card.dataset.group === filter;
+        card.classList.toggle('hidden', !show);
+      });
+    }
+
+    function toggleSortOrder() {
+      appState.sortHighToLow = !appState.sortHighToLow;
+      document.getElementById('sortLabel').textContent = appState.sortHighToLow ? 'Cao đến thấp' : 'Thấp đến cao';
+      const container = document.getElementById('deviceCardsContainer');
+      const cards = Array.from(container.children);
+      cards.sort((a, b) => {
+        const va = Number(a.dataset.val || 0);
+        const vb = Number(b.dataset.val || 0);
+        return appState.sortHighToLow ? vb - va : va - vb;
+      });
+      cards.forEach((c) => container.appendChild(c));
+    }
+
+    function styleSwitchButton(btn, isOn) {
+      if (!btn) return;
+      btn.setAttribute('aria-checked', String(isOn));
+      if (isOn) {
+        btn.className = 'w-12 h-7 rounded-full bg-blue-600 p-0.5 flex items-center justify-end transition-colors duration-200';
+        btn.firstElementChild.className = 'w-6 h-6 rounded-full bg-white text-blue-600 flex items-center justify-center shadow';
+      } else {
+        btn.className = 'w-12 h-7 rounded-full bg-zinc-800 p-0.5 flex items-center justify-start transition-colors duration-200';
+        btn.firstElementChild.className = 'w-6 h-6 rounded-full bg-zinc-600 text-zinc-300 flex items-center justify-center shadow';
+      }
+    }
+
+    function toggleChannel(key) {
+      appState.switches[key] = !appState.switches[key];
+      const on = appState.switches[key];
+
+      if (key === 'lcd') {
+        styleSwitchButton(document.getElementById('toggleLcdBtn'), on);
+        document.getElementById('quickLcdSub').textContent = on ? 'Bật • Đèn nền 0x27' : 'Tắt • Tắt đèn nền';
+        if (appState.isLive) {
+          fetch('/api/lcd', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ backlight: on }),
+          }).catch(() => {});
+        }
+        showToast(on ? 'Đã bật đèn nền LCD 16x2 I2C' : 'Đã tắt đèn nền LCD 16x2 I2C');
+      } else if (key === 'guard') {
+        styleSwitchButton(document.getElementById('toggleGuardBtn'), on);
+        document.getElementById('quickGuardSub').textContent = on ? 'Bật • Bảo vệ 3.5kW' : 'Tắt • Ngưỡng 3.5kW';
+        showToast(on ? 'Đã kích hoạt cảnh báo quá tải 3.5kW' : 'Đã tắt cảnh báo quá tải');
+      } else {
+        styleSwitchButton(document.getElementById('sw-' + key), on);
+        showToast(`Kênh ${key.toUpperCase()}: ${on ? 'Đang bật' : 'Tạm dừng'}`);
+      }
+    }
+
+    function estimateEvnVnd(kwh) {
+      const tiers = [[50, 1893], [50, 1956], [100, 2271], [100, 2860], [100, 3197], [Infinity, 3302]];
+      let rem = Math.max(0, kwh);
+      let total = 0;
+      for (const [cap, price] of tiers) {
+        if (rem <= 0) break;
+        const slice = Math.min(rem, cap);
+        total += slice * price;
+        rem -= slice;
+      }
+      return Math.round(total);
+    }
+
+    function formatVnd(amount) {
+      return `${Math.round(amount).toLocaleString('vi-VN')} ₫`;
+    }
+
+    function updateAllViews() {
+      const pInt = Math.round(appState.power);
+      const pFmt = pInt.toLocaleString('en-US');
+      const monthCostVnd = estimateEvnVnd(appState.monthKwh);
+
+      document.getElementById('cardGridCurrent').textContent = `${appState.current.toFixed(2)} A`;
+      document.getElementById('cardInstantPower').textContent = `${pFmt} W`;
+      document.getElementById('cardGridVoltage').textContent = `${appState.voltage.toFixed(1)} V`;
+      document.getElementById('cardTodayEnergy').textContent = `${appState.todayKwh.toFixed(3)} kWh`;
+      document.getElementById('cardEstCost').textContent = formatVnd(monthCostVnd);
+
+      document.getElementById('prodTodayKwh').textContent = `${appState.todayKwh.toFixed(3)} kWh`;
+      document.getElementById('prodMonthKwh').textContent = `${appState.monthKwh.toFixed(3)} kWh`;
+      document.getElementById('prodTotalKwh').textContent = `${appState.totalAccumKwh.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} kWh`;
+      document.getElementById('prodMonthCost').textContent = formatVnd(monthCostVnd);
+
+      document.getElementById('homeMainKwh').textContent = appState.todayKwh.toFixed(1);
+      document.getElementById('homeLiveWattsSub').textContent = `${pFmt} W • ${appState.current.toFixed(2)} A`;
+      document.getElementById('homeMonthKwh').textContent = appState.monthKwh.toFixed(1);
+
+      const deltaPct = appState.lastMonthKwh > 0
+        ? Math.round(((appState.monthKwh - appState.lastMonthKwh) / appState.lastMonthKwh) * 100)
+        : 0;
+      const deltaEl = document.getElementById('homeMonthDelta');
+      deltaEl.textContent = (deltaPct > 0 ? '+' : '') + deltaPct + '%';
+      deltaEl.className = deltaPct <= 0 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold';
+
+      document.getElementById('homeVoltVal').textContent = appState.voltage.toFixed(1);
+      document.getElementById('homeFreqVal').textContent = `${appState.frequency.toFixed(1)} Hz`;
+
+      document.getElementById('devicesDonutVal').textContent = `${appState.todayKwh.toFixed(1)}kWh`;
+      const highLoad = appState.power >= 1200;
+      const pStatus = document.getElementById('devPowerStatus');
+      pStatus.textContent = `${highLoad ? 'Tải cao' : 'Bình thường'} • ${pFmt} W`;
+      pStatus.className = `text-xs font-semibold mt-0.5 ${highLoad ? 'text-rose-500' : 'text-emerald-400'}`;
+
+      document.getElementById('devPowerKwh').innerHTML = `${appState.monthKwh.toFixed(1)} <span class="text-xs font-normal text-zinc-400">kWh</span>`;
+      const costK = (monthCostVnd / 1000).toFixed(1);
+      document.getElementById('devPowerCost').textContent = `${costK}k ₫`;
+      document.getElementById('devCurrVal').innerHTML = `${appState.current.toFixed(2)} <span class="text-xs font-normal text-zinc-400">A</span>`;
+      document.getElementById('devVoltVal').innerHTML = `${appState.voltage.toFixed(1)} <span class="text-xs font-normal text-zinc-400">V</span>`;
+      document.getElementById('devFreqVal').innerHTML = `${appState.frequency.toFixed(1)} <span class="text-xs font-normal text-zinc-400">Hz</span>`;
+
+      const modeLabel = document.getElementById('modeLabel');
+      const modeDot = document.getElementById('modeDot');
+      const modeBtn = document.getElementById('modePillBtn');
+      if (!appState.forceDemo && appState.isLive) {
+        modeLabel.textContent = 'Trực tiếp';
+        modeDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] live-dot';
+        modeBtn.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0d2818] border border-emerald-500/30 text-emerald-400 text-xs font-semibold active:scale-95 transition';
+      } else {
+        modeLabel.textContent = appState.forceDemo ? 'Demo' : 'Trực tiếp • Demo';
+        modeDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] live-dot';
+        modeBtn.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0d2818] border border-emerald-500/30 text-emerald-400 text-xs font-semibold active:scale-95 transition';
+      }
+
+      updateConnectionBadge();
+      updateArcGauge();
+      if (appState.activeTab === 'home') renderDailyPowerChart();
+      if (appState.activeTab === 'devices') updateDonutRing();
+      if (appState.activeTab === 'insights') renderInsightsBars();
+    }
+
+    function simulateTelemetry() {
+      const vRatio = appState.vCalib / 0.255;
+      const iRatio = appState.iCalib / 0.0183;
+      appState.voltage = Number(((221.4 + (Math.random() - 0.5) * 1.8) * vRatio).toFixed(1));
+      appState.current = Number(((6.42 + (Math.random() - 0.5) * 0.34) * iRatio).toFixed(2));
+      appState.frequency = Number((50.0 + (Math.random() - 0.5) * 0.12).toFixed(1));
+      appState.pf = Number((0.96 + Math.random() * 0.03).toFixed(2));
+      appState.power = Math.max(0, appState.voltage * appState.current * appState.pf);
+
+      const deltaKwh = (appState.power * 2) / 3600000;
+      appState.todayKwh = Math.min(4.95, appState.todayKwh + deltaKwh);
+      appState.monthKwh += deltaKwh;
+      appState.totalAccumKwh += deltaKwh;
+    }
+
+    async function fetchEspData() {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        appState.wifiOnline = false;
+        appState.isLive = false;
+        updateConnectionBadge();
         return;
       }
-      box.innerHTML = active.map(s => {
-        const dayText = days.filter((d, i) => s.days & (1 << i)).join(', ');
-        const nm = state.names[s.relay] || `Relay ${s.relay + 1}`;
-        return `<div class="info-box" style="display:flex; justify-content:space-between; align-items:center;">
-          <div>
-            <b>${escapeHtml(nm)}</b> • ${String(s.hour).padStart(2, '0')}:${String(s.minute).padStart(2, '0')} (${s.on ? 'BẬT' : 'TẮT'})<br>
-            <span style="color:#818cf8;">${dayText}</span>
-          </div>
-          <button class="btn-subtle" onclick="deleteWeeklySchedule(${s.id})">Xóa</button>
-        </div>`;
-      }).join('');
-    }
 
-    function populateSettingsFields() {
-      if (!settingsInitialized) {
-        document.getElementById('ghOwner').value = ghConfig.owner || '';
-        document.getElementById('ghRepo').value = ghConfig.repo || '';
-        document.getElementById('ghPath').value = ghConfig.path || 'state/device_state.json';
-        document.getElementById('ghBranch').value = ghConfig.branch || 'main';
-        document.getElementById('ghToken').value = ghConfig.token || '';
-        document.getElementById('locationField').value = state.location || '';
-        settingsInitialized = true;
+      if (appState.forceDemo) {
+        appState.isLive = false;
+        if (!appState.manualOffline) appState.wifiOnline = true;
+        simulateTelemetry();
+        updateAllViews();
+        return;
       }
-      const wrap = document.getElementById('relayNameFields');
-      wrap.innerHTML = '';
-      for (let i = 0; i < NUM_RELAYS; i++) {
-        const inp = document.createElement('input');
-        inp.type = 'text';
-        inp.className = 'input-ctrl';
-        inp.id = `rName_${i}`;
-        inp.maxLength = 30;
-        inp.value = state.names[i] || `Thiết bị ${i + 1}`;
-        inp.style.marginBottom = '8px';
-        wrap.appendChild(inp);
+
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 1400);
+        const res = await fetch('/api/data', { signal: ctrl.signal, cache: 'no-store' });
+        clearTimeout(tid);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+
+        appState.isLive = true;
+        if (!appState.manualOffline) appState.wifiOnline = true;
+        if (typeof json.wifi_connected === 'boolean') appState.wifiOnline = json.wifi_connected;
+        if (typeof json.voltage === 'number') appState.voltage = json.voltage;
+        if (typeof json.current === 'number') appState.current = json.current;
+        if (typeof json.power === 'number') appState.power = json.power;
+        else appState.power = appState.voltage * appState.current * (json.pf || 0.97);
+        if (typeof json.frequency === 'number') appState.frequency = json.frequency;
+        if (typeof json.kwh_today === 'number') appState.todayKwh = json.kwh_today;
+        if (typeof json.kwh_month === 'number') appState.monthKwh = json.kwh_month;
+        if (typeof json.kwh_prev === 'number') appState.lastMonthKwh = json.kwh_prev;
+        if (typeof json.kwh_total === 'number') appState.totalAccumKwh = json.kwh_total;
+        if (Array.isArray(json.power_series) && json.power_series.length > 1) {
+          appState.dailyPowerSeries = json.power_series;
+        }
+      } catch (_) {
+        appState.isLive = false;
+        if (!appState.manualOffline) appState.wifiOnline = true;
+        simulateTelemetry();
+      }
+      updateAllViews();
+    }
+
+    function toggleMode() {
+      appState.forceDemo = !appState.forceDemo;
+      showToast(appState.forceDemo ? 'Đã bật chế độ Demo mô phỏng' : 'Đang kết nối ESP32 /api/data');
+      fetchEspData();
+    }
+
+    function saveCalibration() {
+      const v = parseFloat(document.getElementById('inputVCalib').value);
+      const i = parseFloat(document.getElementById('inputICalib').value);
+      if (Number.isFinite(v) && v > 0 && Number.isFinite(i) && i > 0) {
+        appState.vCalib = v;
+        appState.iCalib = i;
+        try {
+          localStorage.setItem('esp32_v_calib', String(v));
+          localStorage.setItem('esp32_i_calib', String(i));
+        } catch (_) {}
+
+        if (appState.isLive && !appState.forceDemo) {
+          fetch('/api/calib', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ v_calib: v, i_calib: i }),
+          }).catch(() => {});
+        }
+        showToast(`Đã lưu V_CALIB=${v} • I_CALIB=${i}`);
+        fetchEspData();
+      } else {
+        showToast('Giá trị hiệu chuẩn không hợp lệ');
       }
     }
 
-    function saveGitHubConfig() {
-      ghConfig = {
-        owner: document.getElementById('ghOwner').value.trim(),
-        repo: document.getElementById('ghRepo').value.trim(),
-        path: document.getElementById('ghPath').value.trim() || 'state/device_state.json',
-        branch: document.getElementById('ghBranch').value.trim() || 'main',
-        token: document.getElementById('ghToken').value.trim()
-      };
-      ghSha = '';
-      saveGhConfigToStorage();
-      document.getElementById('ghFeedback').innerText = 'Đã lưu cấu hình GitHub. Đang đồng bộ...';
-      pullFromGitHub(true);
+    function openResetModal() {
+      document.getElementById('resetModalVal').textContent = appState.monthKwh.toFixed(1) + ' kWh';
+      const m = document.getElementById('resetModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
     }
 
-    function saveLocation() {
-      const loc = document.getElementById('locationField').value.trim();
-      if (!loc) return;
-      state.location = loc;
-      renderHome();
-      document.getElementById('locFeedback').innerText = 'Đã cập nhật vị trí.';
-      enqueuePushToGitHub('Update location');
+    function closeResetModal() {
+      const m = document.getElementById('resetModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
     }
 
-    function saveNames() {
-      for (let i = 0; i < NUM_RELAYS; i++) {
-        const val = document.getElementById(`rName_${i}`).value.trim();
-        if (val) state.names[i] = val;
+    function confirmResetKwh() {
+      closeResetModal();
+      appState.monthKwh = 0;
+      if (appState.isLive && !appState.forceDemo) {
+        fetch('/api/reset-kwh', { method: 'POST' }).catch(() => {});
       }
-      renderHome();
-      document.getElementById('nameFeedback').innerText = 'Đã lưu tên các thiết bị.';
-      enqueuePushToGitHub('Update relay names');
+      updateAllViews();
+      showToast('Đã đặt lại điện năng tháng này về 0.00 kWh');
     }
 
-    renderHome();
-    pullFromGitHub(true);
+    window.addEventListener('online', () => {
+      appState.wifiOnline = true;
+      updateConnectionBadge();
+      fetchEspData();
+    });
 
-    const pollTimer = setInterval(() => {
-      if (document.visibilityState === 'visible') pullFromGitHub(false);
-    }, 2500);
+    window.addEventListener('offline', () => {
+      appState.wifiOnline = false;
+      updateConnectionBadge();
+    });
 
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') pullFromGitHub(true);
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const sv = parseFloat(localStorage.getItem('esp32_v_calib'));
+        const si = parseFloat(localStorage.getItem('esp32_i_calib'));
+        if (Number.isFinite(sv) && sv > 0) {
+          appState.vCalib = sv;
+          document.getElementById('inputVCalib').value = sv;
+        }
+        if (Number.isFinite(si) && si > 0) {
+          appState.iCalib = si;
+          document.getElementById('inputICalib').value = si;
+        }
+      } catch (_) {}
+
+      updateAllViews();
+      renderDailyPowerChart();
+      renderInsightsBars();
+      fetchEspData();
+      setInterval(fetchEspData, 2000);
     });
   </script>
 </body>
