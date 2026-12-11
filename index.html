@@ -1,7 +1,3 @@
-#pragma once
-#include <Arduino.h>
-
-static const char INDEX_HTML[] PROGMEM = R"INDEXHTML(
 <!DOCTYPE html>
 <html lang="vi" class="dark">
 <head>
@@ -9,6 +5,10 @@ static const char INDEX_HTML[] PROGMEM = R"INDEXHTML(
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Toan Energy • Giám sát điện năng AC ESP32</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase Realtime Database: compatible with the existing classic JavaScript below -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -996,7 +996,7 @@ static const char INDEX_HTML[] PROGMEM = R"INDEXHTML(
         <div class="flex items-center justify-between">
           <div>
             <p class="text-xs font-bold text-white">Nguồn dữ liệu ESP32</p>
-            <p id="setupEndpointSub" class="text-[11px] text-zinc-400 mt-0.5">Tự động gọi GET /api/data (Dự phòng Demo)</p>
+            <p id="setupEndpointSub" class="text-[11px] text-zinc-400 mt-0.5">Firebase Realtime Database / ESP32 /api/data</p>
           </div>
           <button
             type="button"
@@ -1118,7 +1118,10 @@ static const char INDEX_HTML[] PROGMEM = R"INDEXHTML(
       activeTab: 'home',
       forceDemo: false,
       isLive: false,
-      wifiOnline: true,
+      wifiOnline: false,
+      firebaseConnected: false,
+      firebaseDataSeen: false,
+      firebaseLastSeenMs: 0,
       manualOffline: false,
       timeframe: 'month',
       deviceFilter: 'all',
@@ -1155,6 +1158,104 @@ static const char INDEX_HTML[] PROGMEM = R"INDEXHTML(
         freq: true,
       },
     };
+
+    // Firebase web client: chỉ đọc telemetry. ESP32 là thiết bị ghi dữ liệu.
+    const TOAN_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAoycVV8qulv_o3t-pyIBjt7at5CZqwZIs",
+      authDomain: "toan-energy.firebaseapp.com",
+      databaseURL: "https://toan-energy-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "toan-energy",
+      storageBucket: "toan-energy.firebasestorage.app",
+      messagingSenderId: "930723832932",
+      appId: "1:930723832932:web:48f2de24040b16b653eb71",
+      measurementId: "G-N6P307PKT7"
+    };
+    const TOAN_FIREBASE_PATH = "Toan_Energy/ESP32_01/live";
+    let toanFirebaseStarted = false;
+
+    function applyFirebaseTelemetry(data) {
+      if (!data || typeof data !== 'object') return;
+      const num = (value, fallback) => {
+        const n = Number(value);
+        return Number.isFinite(n) ? n : fallback;
+      };
+
+      appState.firebaseDataSeen = true;
+      appState.firebaseConnected = true;
+      appState.firebaseLastSeenMs = Date.now();
+      appState.isLive = true;
+      appState.forceDemo = false;
+
+      appState.voltage = num(data.voltage, appState.voltage);
+      appState.current = num(data.current, appState.current);
+      appState.power = num(data.power, appState.power);
+      appState.frequency = num(data.frequency, appState.frequency);
+      appState.pf = num(data.powerFactor, appState.pf);
+      appState.todayKwh = num(data.todayKwh, appState.todayKwh);
+      appState.monthKwh = num(data.monthKwh, appState.monthKwh);
+      appState.lastMonthKwh = num(data.previousMonthKwh, appState.lastMonthKwh);
+      appState.totalAccumKwh = num(data.totalKwh, appState.totalAccumKwh);
+
+      // Mốc thời gian nhận dữ liệu ở trình duyệt giúp phát hiện ESP32 mất kết nối,
+      // kể cả khi đồng hồ NTP của ESP32 chưa được đồng bộ.
+      appState.wifiOnline = data.wifiConnected !== false && data.online !== false;
+      appState.espInfo.mode = 'WiFi STA • Firebase';
+      if (typeof data.ip === 'string' && data.ip) appState.espInfo.ip = data.ip;
+      appState.espInfo.ssid = 'Firebase Realtime Database';
+      appState.espInfo.node = 'ESP32 Toan Energy';
+      appState.espInfo.storage = 'NVS Flash / Firebase';
+
+      if (Array.isArray(data.powerSeries) && data.powerSeries.length > 1) {
+        appState.dailyPowerSeries = data.powerSeries.map(v => num(v, 0));
+      }
+
+      updateAllViews();
+    }
+
+    function startToanFirebase() {
+      if (toanFirebaseStarted) return;
+      toanFirebaseStarted = true;
+      if (typeof firebase === 'undefined' || !firebase.initializeApp) {
+        console.warn('Firebase SDK chưa tải được.');
+        return;
+      }
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(TOAN_FIREBASE_CONFIG);
+        firebase.auth().signInAnonymously()
+          .then(() => {
+            const liveRef = firebase.database().ref(TOAN_FIREBASE_PATH);
+            liveRef.on('value', snapshot => {
+              const data = snapshot.val();
+              if (data) applyFirebaseTelemetry(data);
+            }, error => {
+              appState.firebaseConnected = false;
+              console.error('Firebase read error:', error);
+              showToast('Firebase chưa đọc được dữ liệu: kiểm tra quyền Database');
+            });
+          })
+          .catch(error => {
+            appState.firebaseConnected = false;
+            console.error('Firebase anonymous sign-in error:', error);
+            showToast('Firebase: bật đăng nhập Ẩn danh trong Authentication');
+          });
+      } catch (error) {
+        appState.firebaseConnected = false;
+        console.error('Firebase init error:', error);
+      }
+    }
+
+    function checkFirebaseFreshness() {
+      if (!appState.firebaseDataSeen) return;
+      const fresh = (Date.now() - appState.firebaseLastSeenMs) <= 9000;
+      if (fresh !== appState.firebaseConnected) {
+        appState.firebaseConnected = fresh;
+        if (!fresh) {
+          appState.isLive = false;
+          appState.wifiOnline = false;
+        }
+        updateAllViews();
+      }
+    }
 
     const insightSeries = {
       day: {
@@ -1732,9 +1833,12 @@ static const char INDEX_HTML[] PROGMEM = R"INDEXHTML(
         if (typeof json.node === 'string') appState.espInfo.node = json.node;
         if (typeof json.storage === 'string') appState.espInfo.storage = json.storage;
       } catch (_) {
-        appState.isLive = false;
-        if (!appState.manualOffline) appState.wifiOnline = true;
-        simulateTelemetry();
+        // GitHub Pages khong co endpoint /api/data; khi Firebase dang cap nhat,
+        // giu nguyen so lieu that tu Realtime Database, khong chuyen sang Demo.
+        if (!appState.firebaseDataSeen) {
+          appState.isLive = false;
+          appState.wifiOnline = false;
+        }
       }
       updateAllViews();
     }
@@ -1928,10 +2032,11 @@ static const char INDEX_HTML[] PROGMEM = R"INDEXHTML(
       updateAllViews();
       renderDailyPowerChart();
       renderInsightsBars();
+      startToanFirebase();
       fetchEspData();
       setInterval(fetchEspData, 2000);
+      setInterval(checkFirebaseFreshness, 2000);
     });
   </script>
 </body>
 </html>
-)INDEXHTML";
