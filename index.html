@@ -802,7 +802,7 @@
         </div>
       </header>
 
-      <!-- MỤC 1 (ĐỒNG BỘ DỮ LIỆU THỰC TẾ TỪ ESP32): TRẠNG THÁI ESP32 & CẤU HÌNH WIFI -->
+      <!-- MỤC 1: TRẠNG THÁI ESP32 & CẤU HÌNH WIFI -->
       <section class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3 text-xs tabular-nums">
         <div class="flex flex-col gap-1.5 bg-[#0c0d11] border border-zinc-800/80 rounded-xl p-3">
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -837,7 +837,6 @@
           </button>
         </div>
 
-        <!-- Danh sách WiFi quét được từ ESP32 (hiện khi bấm Quét WiFi) -->
         <div id="wifiScanResultsBox" class="hidden flex-col gap-1.5 bg-[#0c0d11] border border-zinc-800 rounded-xl p-2 max-h-36 overflow-y-auto"></div>
 
         <div>
@@ -871,35 +870,89 @@
         </button>
       </section>
 
-      <!-- MỤC 2 (ĐỒNG BỘ DỮ LIỆU THỰC TẾ TỪ ESP32): TRẠNG THÁI THIẾT BỊ -->
-      <section class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3 text-xs">
-        <div class="flex items-center justify-between">
-          <span class="font-bold text-sm text-white">Trạng thái thiết bị</span>
-          <span id="espNodeLabel" class="text-[11px] font-medium text-zinc-400">ESP32 • Node 01</span>
-        </div>
+      <!-- ĐÃ BỎ PHẦN TRẠNG THÁI THIẾT BỊ BỊ KHOANH ĐỎ THEO YÊU CẦU -->
 
-        <div class="flex items-center justify-between gap-2 py-1">
+      <!-- MỤC MỚI: ĐIỀU KHIỂN LCD & RESET kWh -->
+      <section class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3.5 text-xs tabular-nums">
+        <div class="flex items-center justify-between">
           <div>
-            <p class="text-sm font-bold text-white">Bộ đo điện ESP32</p>
-            <p class="text-xs text-zinc-400 mt-0.5">ACS712 30A • ZMPT101A • LCD 16×2</p>
+            <h2 class="text-sm font-bold text-white">Điều khiển LCD &amp; Reset kWh</h2>
+            <p class="text-[11px] text-zinc-400 mt-0.5">LCD 16x2 I2C (0x27) • Bộ đếm NVS Flash</p>
           </div>
-          <span id="espDeviceConnBadge" class="px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/25 text-amber-400 font-bold text-[11px] shrink-0">
-            ĐANG KẾT NỐI
+          <span id="lcdStateBadge" class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold text-[11px]">
+            Đèn LCD: BẬT
           </span>
         </div>
 
-        <div class="flex items-center justify-between py-2 border-t border-b border-zinc-800/80">
-          <span class="text-zinc-400">Kết nối mạng</span>
-          <span id="espNetTypeText" class="font-bold text-zinc-300">--</span>
+        <!-- 1. Bật đèn LCD / Tắt đèn LCD -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            id="btnLcdOn"
+            onclick="setLcdBacklight(true)"
+            class="py-2.5 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition"
+          >
+            <span>Bật đèn LCD</span>
+          </button>
+
+          <button
+            type="button"
+            id="btnLcdOff"
+            onclick="setLcdBacklight(false)"
+            class="py-2.5 px-3 rounded-xl bg-zinc-800/90 hover:bg-zinc-700/80 border border-zinc-700/80 text-zinc-200 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition"
+          >
+            <span>Tắt đèn LCD</span>
+          </button>
         </div>
 
-        <div class="flex items-center justify-between pt-0.5">
-          <span class="text-zinc-400">Nền tảng lưu trữ</span>
-          <span id="espStorageText" class="font-bold text-white">NVS Flash / Firebase</span>
+        <!-- 2. Reset hôm nay / Reset tháng này / Reset tổng kWh / Reset tất cả kWh -->
+        <div class="pt-2.5 border-t border-zinc-800/80 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-zinc-300">Đặt lại bộ đếm điện năng (kWh)</span>
+            <span class="text-[11px] text-zinc-500">Yêu cầu xác nhận</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onclick="openResetScopeModal('today')"
+              class="py-2.5 px-3 rounded-xl bg-[#0d1524] hover:bg-[#132038] border border-sky-800/60 text-sky-300 font-bold text-xs flex flex-col items-start active:scale-[0.98] transition"
+            >
+              <span>Reset hôm nay</span>
+              <span id="resetBtnSubToday" class="text-[10px] font-medium text-zinc-400 mt-0.5">Hiện tại: 2.400 kWh</span>
+            </button>
+
+            <button
+              type="button"
+              onclick="openResetScopeModal('month')"
+              class="py-2.5 px-3 rounded-xl bg-[#0d1524] hover:bg-[#132038] border border-sky-800/60 text-amber-300 font-bold text-xs flex flex-col items-start active:scale-[0.98] transition"
+            >
+              <span>Reset tháng này</span>
+              <span id="resetBtnSubMonth" class="text-[10px] font-medium text-zinc-400 mt-0.5">Hiện tại: 128.400 kWh</span>
+            </button>
+
+            <button
+              type="button"
+              onclick="openResetScopeModal('total')"
+              class="py-2.5 px-3 rounded-xl bg-[#0d1524] hover:bg-[#132038] border border-sky-800/60 text-violet-300 font-bold text-xs flex flex-col items-start active:scale-[0.98] transition"
+            >
+              <span>Reset tổng kWh</span>
+              <span id="resetBtnSubTotal" class="text-[10px] font-medium text-zinc-400 mt-0.5">Hiện tại: 1,284.650 kWh</span>
+            </button>
+
+            <button
+              type="button"
+              onclick="openResetScopeModal('all')"
+              class="py-2.5 px-3 rounded-xl bg-rose-950/50 hover:bg-rose-900/50 border border-rose-500/40 text-rose-300 font-bold text-xs flex flex-col items-start active:scale-[0.98] transition"
+            >
+              <span>Reset tất cả kWh</span>
+              <span class="text-[10px] font-medium text-rose-400/80 mt-0.5">Hôm nay + Tháng + Tổng</span>
+            </button>
+          </div>
         </div>
       </section>
 
-      <!-- CÁC PHẦN GỐC ĐƯỢC GIỮ NGUYÊN -->
+      <!-- SƠ ĐỒ CHÂN & BẢO VỆ PHẦN CỨNG -->
       <section class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3 text-xs">
         <div class="flex items-center justify-between">
           <span class="font-bold text-sm text-white">Sơ đồ chân &amp; Bảo vệ phần cứng</span>
@@ -932,6 +985,7 @@
         </div>
       </section>
 
+      <!-- HIỆU CHUẨN & NGƯỠNG NHIỄU -->
       <section class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3">
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-bold text-white">Hiệu chuẩn &amp; Ngưỡng nhiễu</h2>
@@ -992,6 +1046,7 @@
         </button>
       </section>
 
+      <!-- NGUỒN DỮ LIỆU & ĐẶT LẠI NHANH -->
       <section class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3">
         <div class="flex items-center justify-between">
           <div>
@@ -1015,7 +1070,7 @@
           </div>
           <button
             type="button"
-            onclick="openResetModal()"
+            onclick="openResetScopeModal('month')"
             class="px-3.5 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs font-bold hover:bg-rose-500/25 active:scale-95 transition shrink-0"
           >
             Đặt lại kWh
@@ -1078,12 +1133,12 @@
       </div>
     </nav>
 
-    <!-- HỘP THOẠI XÁC NHẬN ĐẶT LẠI kWh THÁNG -->
+    <!-- HỘP THOẠI XÁC NHẬN ĐẶT LẠI kWh (HỖ TRỢ: TODAY / MONTH / TOTAL / ALL) -->
     <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4">
       <div class="bg-[#14151a] border border-zinc-800 rounded-3xl max-w-xs w-full p-5 shadow-2xl">
-        <h3 class="text-base font-bold text-white">Đặt lại điện năng tháng này?</h3>
-        <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-          Chỉ số <strong id="resetModalVal" class="text-white">128.4 kWh</strong> trong NVS Flash của ESP32 sẽ được đặt lại về <strong class="text-white">0.00 kWh</strong>.
+        <h3 id="resetModalTitle" class="text-base font-bold text-white">Đặt lại điện năng tháng này?</h3>
+        <p id="resetModalDesc" class="text-xs text-zinc-400 mt-1.5 leading-relaxed">
+          Chỉ số <strong id="resetModalVal" class="text-white">128.400 kWh</strong> trong NVS Flash của ESP32 sẽ được đặt lại về <strong class="text-white">0.000 kWh</strong>.
         </p>
         <div class="grid grid-cols-2 gap-2.5 mt-4">
           <button
@@ -1095,6 +1150,7 @@
           </button>
           <button
             type="button"
+            id="confirmResetActionBtn"
             onclick="confirmResetKwh()"
             class="py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white"
           >
@@ -1126,6 +1182,7 @@
       timeframe: 'month',
       deviceFilter: 'all',
       sortHighToLow: true,
+      pendingResetScope: 'month',
       vCalib: 1000.0,
       iCalib: 22.7,
       pCalib: 1.25,
@@ -1184,6 +1241,50 @@
       }
     }
 
+    function syncLcdUi(on) {
+      appState.switches.lcd = Boolean(on);
+      styleSwitchButton(document.getElementById('toggleLcdBtn'), appState.switches.lcd);
+      const sub = document.getElementById('quickLcdSub');
+      if (sub) sub.textContent = appState.switches.lcd ? 'Bật • Đèn nền 0x27' : 'Tắt • Tắt đèn nền';
+
+      const badge = document.getElementById('lcdStateBadge');
+      if (badge) {
+        if (appState.switches.lcd) {
+          badge.textContent = 'Đèn LCD: BẬT';
+          badge.className = 'px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold text-[11px]';
+        } else {
+          badge.textContent = 'Đèn LCD: TẮT';
+          badge.className = 'px-2.5 py-1 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-400 font-bold text-[11px]';
+        }
+      }
+
+      const btnOn = document.getElementById('btnLcdOn');
+      const btnOff = document.getElementById('btnLcdOff');
+      if (btnOn && btnOff) {
+        if (appState.switches.lcd) {
+          btnOn.className = 'py-2.5 px-3 rounded-xl bg-emerald-600/30 border border-emerald-400/60 text-emerald-200 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition';
+          btnOff.className = 'py-2.5 px-3 rounded-xl bg-zinc-800/80 hover:bg-zinc-700/80 border border-zinc-700/70 text-zinc-300 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition';
+        } else {
+          btnOn.className = 'py-2.5 px-3 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 border border-emerald-500/30 text-emerald-400/80 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition';
+          btnOff.className = 'py-2.5 px-3 rounded-xl bg-amber-600/25 border border-amber-400/60 text-amber-200 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition';
+        }
+      }
+    }
+
+    function setLcdBacklight(on) {
+      const targetState = Boolean(on);
+      syncLcdUi(targetState);
+      sendFirebaseCmd({ lcdBacklight: targetState, lcd_backlight: targetState });
+      if (appState.isLive && location.protocol !== 'https:') {
+        fetch('/api/lcd', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ backlight: targetState }),
+        }).catch(() => {});
+      }
+      showToast(targetState ? 'Đã gửi lệnh Bật đèn LCD 16x2' : 'Đã gửi lệnh Tắt đèn LCD 16x2');
+    }
+
     function applyFirebaseTelemetry(data) {
       if (!data || typeof data !== 'object') return;
       const num = (value, fallback) => {
@@ -1230,10 +1331,7 @@
       }
 
       if (typeof data.lcdBacklight === 'boolean') {
-        appState.switches.lcd = data.lcdBacklight;
-        styleSwitchButton(document.getElementById('toggleLcdBtn'), data.lcdBacklight);
-        const sub = document.getElementById('quickLcdSub');
-        if (sub) sub.textContent = data.lcdBacklight ? 'Bật • Đèn nền 0x27' : 'Tắt • Tắt đèn nền';
+        syncLcdUi(data.lcdBacklight);
       }
       if (typeof data.guardEnabled === 'boolean') {
         appState.switches.guard = data.guardEnabled;
@@ -1352,9 +1450,6 @@
       const sysIp = document.getElementById('espSysIpText');
       const sysSsid = document.getElementById('espSysSsidText');
       const sysCoord = document.getElementById('espSysCoordText');
-      const devBadge = document.getElementById('espDeviceConnBadge');
-      const netType = document.getElementById('espNetTypeText');
-      const storageEl = document.getElementById('espStorageText');
       const nodeEl = document.getElementById('espNodeLabel');
 
       if (!sysStatus) return;
@@ -1371,15 +1466,6 @@
         sysIp.textContent = appState.espInfo.ip !== '--' ? appState.espInfo.ip : hostIp;
         sysSsid.textContent = appState.espInfo.ssid;
         sysCoord.textContent = appState.espInfo.coord;
-
-        if (devBadge) {
-          devBadge.textContent = 'ĐÃ KẾT NỐI';
-          devBadge.className = 'px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 font-bold text-[11px] shrink-0';
-        }
-        if (netType) {
-          netType.textContent = appState.espInfo.ssid !== '--' ? `Wi-Fi (${appState.espInfo.ssid})` : 'Wi-Fi';
-          netType.className = 'font-bold text-emerald-400';
-        }
       } else {
         sysStatus.textContent = appState.forceDemo ? 'CHẾ ĐỘ DEMO' : 'CHƯA KẾT NỐI ESP32';
         sysStatus.className = 'font-bold text-amber-400';
@@ -1388,18 +1474,8 @@
         sysIp.textContent = hostIp;
         sysSsid.textContent = '--';
         sysCoord.textContent = '--';
-
-        if (devBadge) {
-          devBadge.textContent = appState.forceDemo ? 'CHẾ ĐỘ DEMO' : 'ĐANG KẾT NỐI';
-          devBadge.className = 'px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/25 text-amber-400 font-bold text-[11px] shrink-0';
-        }
-        if (netType) {
-          netType.textContent = appState.forceDemo ? 'Mô phỏng nội bộ' : 'Chưa kết nối';
-          netType.className = 'font-bold text-zinc-400';
-        }
       }
 
-      if (storageEl) storageEl.textContent = appState.espInfo.storage;
       if (nodeEl) nodeEl.textContent = appState.espInfo.node;
     }
 
@@ -1678,22 +1754,15 @@
     }
 
     function toggleChannel(key) {
+      if (key === 'lcd') {
+        setLcdBacklight(!appState.switches.lcd);
+        return;
+      }
+
       appState.switches[key] = !appState.switches[key];
       const on = appState.switches[key];
 
-      if (key === 'lcd') {
-        styleSwitchButton(document.getElementById('toggleLcdBtn'), on);
-        document.getElementById('quickLcdSub').textContent = on ? 'Bật • Đèn nền 0x27' : 'Tắt • Tắt đèn nền';
-        sendFirebaseCmd({ lcdBacklight: on });
-        if (appState.isLive && location.protocol !== 'https:') {
-          fetch('/api/lcd', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ backlight: on }),
-          }).catch(() => {});
-        }
-        showToast(on ? 'Đã bật đèn nền LCD 16x2 I2C' : 'Đã tắt đèn nền LCD 16x2 I2C');
-      } else if (key === 'guard') {
+      if (key === 'guard') {
         styleSwitchButton(document.getElementById('toggleGuardBtn'), on);
         document.getElementById('quickGuardSub').textContent = on ? 'Bật • Bảo vệ 3.5kW' : 'Tắt • Ngưỡng 3.5kW';
         sendFirebaseCmd({ guardEnabled: on });
@@ -1719,6 +1788,17 @@
 
     function formatVnd(amount) {
       return `${Math.round(amount).toLocaleString('vi-VN')} ₫`;
+    }
+
+    function updateResetSubtitles() {
+      const subToday = document.getElementById('resetBtnSubToday');
+      const subMonth = document.getElementById('resetBtnSubMonth');
+      const subTotal = document.getElementById('resetBtnSubTotal');
+      if (subToday) subToday.textContent = `Hiện tại: ${appState.todayKwh.toFixed(3)} kWh`;
+      if (subMonth) subMonth.textContent = `Hiện tại: ${appState.monthKwh.toFixed(3)} kWh`;
+      if (subTotal) {
+        subTotal.textContent = `Hiện tại: ${appState.totalAccumKwh.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} kWh`;
+      }
     }
 
     function updateAllViews() {
@@ -1763,6 +1843,8 @@
       document.getElementById('devCurrVal').innerHTML = `${appState.current.toFixed(2)} <span class="text-xs font-normal text-zinc-400">A</span>`;
       document.getElementById('devVoltVal').innerHTML = `${appState.voltage.toFixed(1)} <span class="text-xs font-normal text-zinc-400">V</span>`;
       document.getElementById('devFreqVal').innerHTML = `${appState.frequency.toFixed(1)} <span class="text-xs font-normal text-zinc-400">Hz</span>`;
+
+      updateResetSubtitles();
 
       const modeLabel = document.getElementById('modeLabel');
       const modeDot = document.getElementById('modeDot');
@@ -2019,11 +2101,57 @@
       }
     }
 
-    function openResetModal() {
-      document.getElementById('resetModalVal').textContent = appState.monthKwh.toFixed(1) + ' kWh';
+    const RESET_META = {
+      today: {
+        title: 'Reset điện năng hôm nay?',
+        getCurrentText: () => `${appState.todayKwh.toFixed(3)} kWh`,
+        cmd: { resetTodayKwh: true, reset_today_kwh: true },
+        endpoint: '/api/reset-today',
+        toast: 'Đã gửi lệnh Reset hôm nay về 0.000 kWh',
+      },
+      month: {
+        title: 'Reset điện năng tháng này?',
+        getCurrentText: () => `${appState.monthKwh.toFixed(3)} kWh`,
+        cmd: { resetMonthKwh: true, reset_month_kwh: true },
+        endpoint: '/api/reset-kwh',
+        toast: 'Đã gửi lệnh Reset tháng này về 0.000 kWh',
+      },
+      total: {
+        title: 'Reset tổng điện năng tích lũy?',
+        getCurrentText: () => `${appState.totalAccumKwh.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} kWh`,
+        cmd: { resetTotalKwh: true, reset_total_kwh: true },
+        endpoint: '/api/reset-total',
+        toast: 'Đã gửi lệnh Reset tổng kWh về 0.000 kWh',
+      },
+      all: {
+        title: 'Reset TẤT CẢ bộ đếm kWh?',
+        getCurrentText: () => `Hôm nay ${appState.todayKwh.toFixed(3)} • Tháng ${appState.monthKwh.toFixed(3)} • Tổng ${appState.totalAccumKwh.toFixed(3)} kWh`,
+        cmd: {
+          resetTodayKwh: true,
+          resetMonthKwh: true,
+          resetTotalKwh: true,
+          resetAllKwh: true,
+          reset_all_kwh: true,
+        },
+        endpoint: '/api/reset-all',
+        toast: 'Đã gửi lệnh Reset tất cả kWh về 0.000 kWh',
+      },
+    };
+
+    function openResetScopeModal(scope) {
+      const meta = RESET_META[scope] || RESET_META.month;
+      appState.pendingResetScope = scope;
+      document.getElementById('resetModalTitle').textContent = meta.title;
+      document.getElementById('resetModalDesc').innerHTML =
+        `Chỉ số <strong id="resetModalVal" class="text-white">${meta.getCurrentText()}</strong> trong NVS Flash của ESP32 sẽ được đặt lại về <strong class="text-white">0.000 kWh</strong>.`;
+
       const m = document.getElementById('resetModal');
       m.classList.remove('hidden');
       m.classList.add('flex');
+    }
+
+    function openResetModal() {
+      openResetScopeModal('month');
     }
 
     function closeResetModal() {
@@ -2033,14 +2161,28 @@
     }
 
     function confirmResetKwh() {
+      const scope = appState.pendingResetScope || 'month';
+      const meta = RESET_META[scope] || RESET_META.month;
       closeResetModal();
-      appState.monthKwh = 0;
-      sendFirebaseCmd({ resetMonthKwh: true });
+
+      if (scope === 'today') {
+        appState.todayKwh = 0;
+      } else if (scope === 'month') {
+        appState.monthKwh = 0;
+      } else if (scope === 'total') {
+        appState.totalAccumKwh = 0;
+      } else if (scope === 'all') {
+        appState.todayKwh = 0;
+        appState.monthKwh = 0;
+        appState.totalAccumKwh = 0;
+      }
+
+      sendFirebaseCmd(meta.cmd);
       if (appState.isLive && !appState.forceDemo && location.protocol !== 'https:') {
-        fetch('/api/reset-kwh', { method: 'POST' }).catch(() => {});
+        fetch(meta.endpoint, { method: 'POST' }).catch(() => {});
       }
       updateAllViews();
-      showToast('Đã gửi lệnh đặt lại điện năng tháng này về 0.00 kWh');
+      showToast(meta.toast);
     }
 
     window.addEventListener('online', () => {
@@ -2082,6 +2224,7 @@
         }
       } catch (_) {}
 
+      syncLcdUi(appState.switches.lcd);
       updateAllViews();
       renderDailyPowerChart();
       renderInsightsBars();
