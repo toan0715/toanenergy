@@ -174,7 +174,7 @@
           <text id="pAxis3" x="28" y="41" text-anchor="end" class="fill-slate-400 text-[9.5px]">1500</text>
           <text id="pAxis2" x="28" y="69" text-anchor="end" class="fill-slate-400 text-[9.5px]">1000</text>
           <text id="pAxis1" x="28" y="97" text-anchor="end" class="fill-slate-400 text-[9.5px]">500</text>
-          <text x="28" y="115" text-anchor="end" class="fill-slate-400 text-[9.5px]">0</text>
+          <text id="pAxis0" x="28" y="115" text-anchor="end" class="fill-slate-400 text-[9.5px]">0</text>
 
           <path id="dailyPowerArea" d="" fill="url(#powerAreaGrad)" />
           <path id="dailyPowerLine" d="" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
@@ -608,12 +608,12 @@
               <button
                 type="button"
                 role="switch"
-                aria-checked="false"
+                aria-checked="true"
                 id="toggleGuardBtn"
                 onclick="toggleChannel('guard')"
-                class="w-12 h-7 rounded-full bg-zinc-800 p-0.5 flex items-center justify-start transition-colors duration-200"
+                class="w-12 h-7 rounded-full bg-blue-600 p-0.5 flex items-center justify-end transition-colors duration-200"
               >
-                <span class="w-6 h-6 rounded-full bg-zinc-600 text-zinc-300 flex items-center justify-center shadow">
+                <span class="w-6 h-6 rounded-full bg-white text-blue-600 flex items-center justify-center shadow">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v9m6.36-6.36a9 9 0 11-12.72 0" />
                   </svg>
@@ -622,7 +622,7 @@
             </div>
             <div class="mt-3">
               <p class="text-sm font-bold text-white truncate">Ngắt quá tải</p>
-              <p id="quickGuardSub" class="text-[11px] text-zinc-400 mt-0.5">Tắt • Ngưỡng 3.5kW</p>
+              <p id="quickGuardSub" class="text-[11px] text-zinc-400 mt-0.5">Bật • Bảo vệ 3.5kW</p>
             </div>
           </div>
         </div>
@@ -774,7 +774,7 @@
             <div>
               <p class="text-sm font-bold text-white">Bảo vệ ADC 3.3V &amp; Lưu Flash</p>
               <p class="text-xs text-zinc-400 mt-0.5 leading-relaxed">
-                Dữ liệu được lưu vào NVS Flash mỗi 5 phút và tự động chốt sổ sang tháng mới qua NTP.
+                Dữ liệu được lưu vào NVS Flash mỗi phút và đồng bộ Realtime Database mỗi 2 giây.
               </p>
             </div>
           </div>
@@ -935,7 +935,7 @@
       <section class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3">
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-bold text-white">Hiệu chuẩn &amp; Ngưỡng nhiễu</h2>
-          <span class="text-[11px] text-zinc-400">POST /api/calib</span>
+          <span class="text-[11px] text-zinc-400">Firebase /cmd • /api/calib</span>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
@@ -1126,8 +1126,8 @@
       timeframe: 'month',
       deviceFilter: 'all',
       sortHighToLow: true,
-      vCalib: 0.255,
-      iCalib: 0.0183,
+      vCalib: 1000.0,
+      iCalib: 22.7,
       pCalib: 1.25,
       iNoise: 0.16,
       voltage: 221.6,
@@ -1151,7 +1151,7 @@
       dailyPowerSeries: [420, 360, 310, 290, 340, 520, 890, 1280, 1140, 1020, 1460, 1790, 1580, 1890, 1620, 1340, 1120, 1420],
       switches: {
         lcd: true,
-        guard: false,
+        guard: true,
         power: true,
         acs: true,
         zmpt: true,
@@ -1159,7 +1159,6 @@
       },
     };
 
-    // Firebase web client: chỉ đọc telemetry. ESP32 là thiết bị ghi dữ liệu.
     const TOAN_FIREBASE_CONFIG = {
       apiKey: "AIzaSyAoycVV8qulv_o3t-pyIBjt7at5CZqwZIs",
       authDomain: "toan-energy.firebaseapp.com",
@@ -1171,7 +1170,19 @@
       measurementId: "G-N6P307PKT7"
     };
     const TOAN_FIREBASE_PATH = "Toan_Energy/ESP32_01/live";
+    const TOAN_FIREBASE_CMD_PATH = "Toan_Energy/ESP32_01/cmd";
     let toanFirebaseStarted = false;
+
+    function sendFirebaseCmd(patchObj) {
+      if (typeof firebase === 'undefined' || !firebase.apps || !firebase.apps.length) return false;
+      try {
+        firebase.database().ref(TOAN_FIREBASE_CMD_PATH).update(patchObj);
+        return true;
+      } catch (e) {
+        console.warn('Firebase cmd update error:', e);
+        return false;
+      }
+    }
 
     function applyFirebaseTelemetry(data) {
       if (!data || typeof data !== 'object') return;
@@ -1196,8 +1207,41 @@
       appState.lastMonthKwh = num(data.previousMonthKwh, appState.lastMonthKwh);
       appState.totalAccumKwh = num(data.totalKwh, appState.totalAccumKwh);
 
-      // Mốc thời gian nhận dữ liệu ở trình duyệt giúp phát hiện ESP32 mất kết nối,
-      // kể cả khi đồng hồ NTP của ESP32 chưa được đồng bộ.
+      const vCalibInput = document.getElementById('inputVCalib');
+      const iCalibInput = document.getElementById('inputICalib');
+      const pCalibInput = document.getElementById('inputPCalib');
+      const iNoiseInput = document.getElementById('inputINoise');
+
+      if (typeof data.v_calib === 'number' && Number.isFinite(data.v_calib)) {
+        appState.vCalib = data.v_calib;
+        if (vCalibInput && document.activeElement !== vCalibInput) vCalibInput.value = data.v_calib;
+      }
+      if (typeof data.i_calib === 'number' && Number.isFinite(data.i_calib)) {
+        appState.iCalib = data.i_calib;
+        if (iCalibInput && document.activeElement !== iCalibInput) iCalibInput.value = data.i_calib;
+      }
+      if (typeof data.p_calib === 'number' && Number.isFinite(data.p_calib)) {
+        appState.pCalib = data.p_calib;
+        if (pCalibInput && document.activeElement !== pCalibInput) pCalibInput.value = data.p_calib;
+      }
+      if (typeof data.i_noise === 'number' && Number.isFinite(data.i_noise)) {
+        appState.iNoise = data.i_noise;
+        if (iNoiseInput && document.activeElement !== iNoiseInput) iNoiseInput.value = data.i_noise;
+      }
+
+      if (typeof data.lcdBacklight === 'boolean') {
+        appState.switches.lcd = data.lcdBacklight;
+        styleSwitchButton(document.getElementById('toggleLcdBtn'), data.lcdBacklight);
+        const sub = document.getElementById('quickLcdSub');
+        if (sub) sub.textContent = data.lcdBacklight ? 'Bật • Đèn nền 0x27' : 'Tắt • Tắt đèn nền';
+      }
+      if (typeof data.guardEnabled === 'boolean') {
+        appState.switches.guard = data.guardEnabled;
+        styleSwitchButton(document.getElementById('toggleGuardBtn'), data.guardEnabled);
+        const sub = document.getElementById('quickGuardSub');
+        if (sub) sub.textContent = data.guardEnabled ? 'Bật • Bảo vệ 3.5kW' : 'Tắt • Ngưỡng 3.5kW';
+      }
+
       appState.wifiOnline = data.wifiConnected !== false && data.online !== false;
       appState.espInfo.mode = 'WiFi STA • Firebase';
       if (typeof data.ip === 'string' && data.ip) appState.espInfo.ip = data.ip;
@@ -1340,7 +1384,7 @@
         sysStatus.textContent = appState.forceDemo ? 'CHẾ ĐỘ DEMO' : 'CHƯA KẾT NỐI ESP32';
         sysStatus.className = 'font-bold text-amber-400';
 
-        sysMode.textContent = appState.forceDemo ? 'Mô phỏng (Demo)' : 'Chờ phản hồi /api/data';
+        sysMode.textContent = appState.forceDemo ? 'Mô phỏng (Demo)' : 'Chờ phản hồi Firebase / ESP32';
         sysIp.textContent = hostIp;
         sysSsid.textContent = '--';
         sysCoord.textContent = '--';
@@ -1640,7 +1684,8 @@
       if (key === 'lcd') {
         styleSwitchButton(document.getElementById('toggleLcdBtn'), on);
         document.getElementById('quickLcdSub').textContent = on ? 'Bật • Đèn nền 0x27' : 'Tắt • Tắt đèn nền';
-        if (appState.isLive) {
+        sendFirebaseCmd({ lcdBacklight: on });
+        if (appState.isLive && location.protocol !== 'https:') {
           fetch('/api/lcd', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1651,6 +1696,7 @@
       } else if (key === 'guard') {
         styleSwitchButton(document.getElementById('toggleGuardBtn'), on);
         document.getElementById('quickGuardSub').textContent = on ? 'Bật • Bảo vệ 3.5kW' : 'Tắt • Ngưỡng 3.5kW';
+        sendFirebaseCmd({ guardEnabled: on });
         showToast(on ? 'Đã kích hoạt cảnh báo quá tải 3.5kW' : 'Đã tắt cảnh báo quá tải');
       } else {
         styleSwitchButton(document.getElementById('sw-' + key), on);
@@ -1739,8 +1785,8 @@
     }
 
     function simulateTelemetry() {
-      const vRatio = appState.vCalib / 0.255;
-      const iRatio = appState.iCalib / 0.0183;
+      const vRatio = appState.vCalib / 1000.0;
+      const iRatio = appState.iCalib / 22.7;
       appState.voltage = Number(((221.4 + (Math.random() - 0.5) * 1.8) * vRatio).toFixed(1));
       appState.current = Number(((6.45 + (Math.random() - 0.5) * 0.24) * iRatio).toFixed(2));
       appState.frequency = Number((50.0 + (Math.random() - 0.5) * 0.12).toFixed(1));
@@ -1769,6 +1815,11 @@
         return;
       }
 
+      if (location.protocol === 'https:' && appState.firebaseDataSeen) {
+        updateAllViews();
+        return;
+      }
+
       try {
         const ctrl = new AbortController();
         const tid = setTimeout(() => ctrl.abort(), 1400);
@@ -1785,7 +1836,7 @@
         if (typeof json.power === 'number') appState.power = json.power;
         else appState.power = appState.voltage * appState.current * (json.pf || 0.97);
         if (typeof json.frequency === 'number') appState.frequency = json.frequency;
-        // Hien thi he so hieu chuan dang luu thuc te trong ESP32 (khong dung gia tri mau trong HTML).
+
         const vCalibInput = document.getElementById('inputVCalib');
         const iCalibInput = document.getElementById('inputICalib');
         const pCalibInput = document.getElementById('inputPCalib');
@@ -1814,7 +1865,6 @@
           appState.dailyPowerSeries = json.power_series;
         }
 
-        // Đồng bộ thông tin hệ thống thực tế từ ESP32 nếu firmware trả về
         if (typeof json.wifi_mode === 'string') appState.espInfo.mode = json.wifi_mode;
         if (typeof json.ip === 'string') appState.espInfo.ip = json.ip;
         if (typeof json.wifi_ssid === 'string' && json.wifi_ssid.trim() !== '') {
@@ -1833,8 +1883,6 @@
         if (typeof json.node === 'string') appState.espInfo.node = json.node;
         if (typeof json.storage === 'string') appState.espInfo.storage = json.storage;
       } catch (_) {
-        // GitHub Pages khong co endpoint /api/data; khi Firebase dang cap nhat,
-        // giu nguyen so lieu that tu Realtime Database, khong chuyen sang Demo.
         if (!appState.firebaseDataSeen) {
           appState.isLive = false;
           appState.wifiOnline = false;
@@ -1885,7 +1933,7 @@
         }
         showToast(`Tìm thấy ${list.length} mạng WiFi`);
       } catch (_) {
-        showToast('Không kết nối được /api/wifi-scan trên ESP32');
+        showToast('Quét WiFi chỉ khả dụng khi mở IP nội bộ ESP32');
       } finally {
         if (btn) btn.textContent = 'Quét WiFi';
       }
@@ -1919,7 +1967,7 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
         showToast(`Đã lưu WiFi "${ssid}" • ESP32 đang kết nối lại...`);
       } catch (_) {
-        showToast('Chưa kết nối được ESP32 (/api/wifi-config)');
+        showToast('Đổi WiFi chỉ khả dụng khi mở IP nội bộ ESP32');
       } finally {
         if (btn) btn.textContent = 'Lưu & Kết nối WiFi';
       }
@@ -1927,7 +1975,7 @@
 
     function toggleMode() {
       appState.forceDemo = !appState.forceDemo;
-      showToast(appState.forceDemo ? 'Đã bật chế độ Demo mô phỏng' : 'Đang kết nối ESP32 /api/data');
+      showToast(appState.forceDemo ? 'Đã bật chế độ Demo mô phỏng' : 'Đang kết nối dữ liệu thực tế ESP32');
       fetchEspData();
     }
 
@@ -1949,7 +1997,9 @@
           localStorage.setItem('esp32_i_noise', String(n));
         } catch (_) {}
 
-        if (appState.isLive && !appState.forceDemo) {
+        const sentFb = sendFirebaseCmd({ v_calib: v, i_calib: i, p_calib: p, i_noise: n });
+
+        if (appState.isLive && !appState.forceDemo && location.protocol !== 'https:') {
           fetch('/api/calib', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1958,9 +2008,11 @@
             if (!res.ok) throw new Error('HTTP ' + res.status);
             showToast(`ESP32 đã lưu V=${v}, I=${i}, P=${p}, Noise=${n}`);
             fetchEspData();
-          }).catch(() => showToast('Không lưu được hiệu chuẩn vào ESP32'));
+          }).catch(() => {
+            showToast(sentFb ? 'Đã gửi hiệu chuẩn qua Firebase tới ESP32' : 'Không lưu được hiệu chuẩn vào ESP32');
+          });
         } else {
-          showToast('Đã lưu tạm trên trình duyệt (chưa gửi ESP32)');
+          showToast(sentFb ? `Đã gửi V=${v}, I=${i}, P=${p}, Noise=${n} qua Firebase` : 'Đã lưu tạm trên trình duyệt');
         }
       } else {
         showToast('Giá trị hiệu chuẩn không hợp lệ');
@@ -1983,11 +2035,12 @@
     function confirmResetKwh() {
       closeResetModal();
       appState.monthKwh = 0;
-      if (appState.isLive && !appState.forceDemo) {
+      sendFirebaseCmd({ resetMonthKwh: true });
+      if (appState.isLive && !appState.forceDemo && location.protocol !== 'https:') {
         fetch('/api/reset-kwh', { method: 'POST' }).catch(() => {});
       }
       updateAllViews();
-      showToast('Đã đặt lại điện năng tháng này về 0.00 kWh');
+      showToast('Đã gửi lệnh đặt lại điện năng tháng này về 0.00 kWh');
     }
 
     window.addEventListener('online', () => {
