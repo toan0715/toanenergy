@@ -1,3 +1,7 @@
+#pragma once
+#include <Arduino.h>
+
+static const char INDEX_HTML[] PROGMEM = R"INDEXHTML(
 <!DOCTYPE html>
 <html lang="vi" class="dark">
 <head>
@@ -798,26 +802,26 @@
         </div>
       </header>
 
-      <!-- MỤC 1 (TỪ ẢNH 1): CÀI ĐẶT HỆ THỐNG - TRẠNG THÁI ESP32 & CẤU HÌNH THÔNG SỐ WIFI -->
+      <!-- MỤC 1 (ĐỒNG BỘ DỮ LIỆU THỰC TẾ TỪ ESP32): TRẠNG THÁI ESP32 & CẤU HÌNH WIFI -->
       <section class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3 text-xs tabular-nums">
         <div class="flex flex-col gap-1.5 bg-[#0c0d11] border border-zinc-800/80 rounded-xl p-3">
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span class="text-zinc-400">Trạng thái ESP32:</span>
-            <span class="font-bold text-emerald-400">ONLINE</span>
+            <span id="espSysStatusText" class="font-bold text-amber-400">CHƯA KẾT NỐI</span>
             <span class="text-zinc-600">|</span>
             <span class="text-zinc-400">Chế độ:</span>
-            <span class="font-medium text-zinc-200">WiFi STA</span>
+            <span id="espSysModeText" class="font-medium text-zinc-200">--</span>
           </div>
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span class="text-zinc-400">IP:</span>
-            <span class="font-medium text-zinc-200">192.168.1.119</span>
+            <span id="espSysIpText" class="font-medium text-zinc-200">--</span>
             <span class="text-zinc-600">|</span>
             <span class="text-zinc-400">WiFi:</span>
-            <span class="font-medium text-zinc-200">May Tinh Toan Nga</span>
+            <span id="espSysSsidText" class="font-medium text-zinc-200">--</span>
           </div>
           <div class="flex items-center gap-x-2">
             <span class="text-zinc-400">Tọa độ:</span>
-            <span class="font-medium text-zinc-200">21.0184, 105.8461</span>
+            <span id="espSysCoordText" class="font-medium text-zinc-200">--</span>
           </div>
         </div>
 
@@ -825,20 +829,24 @@
           <h2 class="text-sm font-bold text-white">Cấu hình thông số WiFi</h2>
           <button
             type="button"
-            onclick="showToast('Đang quét mạng WiFi xung quanh...')"
+            id="btnScanWifi"
+            onclick="scanWifiNetworks()"
             class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/60 text-xs font-semibold text-zinc-200 active:scale-95 transition"
           >
             Quét WiFi
           </button>
         </div>
 
+        <!-- Danh sách WiFi quét được từ ESP32 (hiện khi bấm Quét WiFi) -->
+        <div id="wifiScanResultsBox" class="hidden flex-col gap-1.5 bg-[#0c0d11] border border-zinc-800 rounded-xl p-2 max-h-36 overflow-y-auto"></div>
+
         <div>
           <label for="inputWifiSsid" class="block text-xs font-medium text-zinc-400 mb-1">Tên mạng WiFi (SSID)</label>
           <input
             id="inputWifiSsid"
             type="text"
-            value="May Tinh Toan Nga"
-            placeholder="Nhập tên mạng WiFi"
+            value=""
+            placeholder="Nhập hoặc chọn tên mạng WiFi"
             class="w-full px-3 py-2 rounded-xl bg-[#0c0d11] border border-zinc-800 text-sm font-semibold text-white focus:outline-none focus:border-blue-500"
           />
         </div>
@@ -855,18 +863,19 @@
 
         <button
           type="button"
-          onclick="showToast('Đang lưu và kết nối WiFi...')"
+          id="btnSaveWifi"
+          onclick="saveWifiConfig()"
           class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-[0_4px_16px_rgba(79,70,229,0.35)] active:scale-[0.99] transition"
         >
           Lưu &amp; Kết nối WiFi
         </button>
       </section>
 
-      <!-- MỤC 2 (TỪ ẢNH 2): TRẠNG THÁI THIẾT BỊ -->
+      <!-- MỤC 2 (ĐỒNG BỘ DỮ LIỆU THỰC TẾ TỪ ESP32): TRẠNG THÁI THIẾT BỊ -->
       <section class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3 text-xs">
         <div class="flex items-center justify-between">
           <span class="font-bold text-sm text-white">Trạng thái thiết bị</span>
-          <span class="text-[11px] font-medium text-zinc-400">ESP32 • Node 01</span>
+          <span id="espNodeLabel" class="text-[11px] font-medium text-zinc-400">ESP32 • Node 01</span>
         </div>
 
         <div class="flex items-center justify-between gap-2 py-1">
@@ -874,19 +883,19 @@
             <p class="text-sm font-bold text-white">Bộ đo điện ESP32</p>
             <p class="text-xs text-zinc-400 mt-0.5">ACS712 30A • ZMPT101A • LCD 16×2</p>
           </div>
-          <span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 font-bold text-[11px] shrink-0">
+          <span id="espDeviceConnBadge" class="px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/25 text-amber-400 font-bold text-[11px] shrink-0">
             ĐANG KẾT NỐI
           </span>
         </div>
 
         <div class="flex items-center justify-between py-2 border-t border-b border-zinc-800/80">
           <span class="text-zinc-400">Kết nối mạng</span>
-          <span class="font-bold text-emerald-400">Wi-Fi</span>
+          <span id="espNetTypeText" class="font-bold text-zinc-300">--</span>
         </div>
 
         <div class="flex items-center justify-between pt-0.5">
           <span class="text-zinc-400">Nền tảng lưu trữ</span>
-          <span class="font-bold text-white">Firebase (dự kiến)</span>
+          <span id="espStorageText" class="font-bold text-white">NVS Flash / Firebase</span>
         </div>
       </section>
 
@@ -925,7 +934,7 @@
 
       <section class="bg-[#14151a] border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-white">Hiệu chuẩn V_CALIB &amp; I_CALIB</h2>
+          <h2 class="text-sm font-bold text-white">Hiệu chuẩn &amp; Ngưỡng nhiễu</h2>
           <span class="text-[11px] text-zinc-400">POST /api/calib</span>
         </div>
 
@@ -936,7 +945,7 @@
               id="inputVCalib"
               type="number"
               step="0.001"
-              value="0.255"
+              value=""
               class="w-full px-3 py-2 rounded-xl bg-[#0c0d11] border border-zinc-800 text-sm font-bold text-white tabular-nums focus:outline-none focus:border-blue-500"
             />
           </div>
@@ -946,7 +955,29 @@
               id="inputICalib"
               type="number"
               step="0.0001"
-              value="0.0183"
+              value=""
+              class="w-full px-3 py-2 rounded-xl bg-[#0c0d11] border border-zinc-800 text-sm font-bold text-white tabular-nums focus:outline-none focus:border-blue-500"
+            />
+          </div>
+          <div>
+            <label for="inputPCalib" class="block text-xs font-medium text-zinc-400 mb-1">POWER_CALIB (Bù pha/W)</label>
+            <input
+              id="inputPCalib"
+              type="number"
+              step="0.01"
+              min="0.01"
+              value="1.25"
+              class="w-full px-3 py-2 rounded-xl bg-[#0c0d11] border border-zinc-800 text-sm font-bold text-white tabular-nums focus:outline-none focus:border-blue-500"
+            />
+          </div>
+          <div>
+            <label for="inputINoise" class="block text-xs font-medium text-zinc-400 mb-1">I_NOISE_FLOOR (Cắt nhiễu A)</label>
+            <input
+              id="inputINoise"
+              type="number"
+              step="0.01"
+              min="0"
+              value="0.16"
               class="w-full px-3 py-2 rounded-xl bg-[#0c0d11] border border-zinc-800 text-sm font-bold text-white tabular-nums focus:outline-none focus:border-blue-500"
             />
           </div>
@@ -1094,6 +1125,8 @@
       sortHighToLow: true,
       vCalib: 0.255,
       iCalib: 0.0183,
+      pCalib: 1.25,
+      iNoise: 0.16,
       voltage: 221.6,
       current: 6.46,
       power: 1420,
@@ -1103,6 +1136,15 @@
       monthKwh: 128.4,
       lastMonthKwh: 146.2,
       totalAccumKwh: 1284.65,
+      espInfo: {
+        mode: '--',
+        ip: '--',
+        ssid: '--',
+        coord: '--',
+        node: 'ESP32 • Node 01',
+        storage: 'NVS Flash / Firebase',
+        ssidPrefilled: false,
+      },
       dailyPowerSeries: [420, 360, 310, 290, 340, 520, 890, 1280, 1140, 1020, 1460, 1790, 1580, 1890, 1620, 1340, 1120, 1420],
       switches: {
         lcd: true,
@@ -1159,6 +1201,63 @@
       return appState.wifiOnline;
     }
 
+    function updateEspSystemPanel() {
+      const sysStatus = document.getElementById('espSysStatusText');
+      const sysMode = document.getElementById('espSysModeText');
+      const sysIp = document.getElementById('espSysIpText');
+      const sysSsid = document.getElementById('espSysSsidText');
+      const sysCoord = document.getElementById('espSysCoordText');
+      const devBadge = document.getElementById('espDeviceConnBadge');
+      const netType = document.getElementById('espNetTypeText');
+      const storageEl = document.getElementById('espStorageText');
+      const nodeEl = document.getElementById('espNodeLabel');
+
+      if (!sysStatus) return;
+
+      const hostIp = (typeof location !== 'undefined' && location.hostname && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1')
+        ? location.hostname
+        : '--';
+
+      if (appState.isLive && !appState.forceDemo) {
+        sysStatus.textContent = 'ONLINE';
+        sysStatus.className = 'font-bold text-emerald-400';
+
+        sysMode.textContent = appState.espInfo.mode !== '--' ? appState.espInfo.mode : 'WiFi STA';
+        sysIp.textContent = appState.espInfo.ip !== '--' ? appState.espInfo.ip : hostIp;
+        sysSsid.textContent = appState.espInfo.ssid;
+        sysCoord.textContent = appState.espInfo.coord;
+
+        if (devBadge) {
+          devBadge.textContent = 'ĐÃ KẾT NỐI';
+          devBadge.className = 'px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 font-bold text-[11px] shrink-0';
+        }
+        if (netType) {
+          netType.textContent = appState.espInfo.ssid !== '--' ? `Wi-Fi (${appState.espInfo.ssid})` : 'Wi-Fi';
+          netType.className = 'font-bold text-emerald-400';
+        }
+      } else {
+        sysStatus.textContent = appState.forceDemo ? 'CHẾ ĐỘ DEMO' : 'CHƯA KẾT NỐI ESP32';
+        sysStatus.className = 'font-bold text-amber-400';
+
+        sysMode.textContent = appState.forceDemo ? 'Mô phỏng (Demo)' : 'Chờ phản hồi /api/data';
+        sysIp.textContent = hostIp;
+        sysSsid.textContent = '--';
+        sysCoord.textContent = '--';
+
+        if (devBadge) {
+          devBadge.textContent = appState.forceDemo ? 'CHẾ ĐỘ DEMO' : 'ĐANG KẾT NỐI';
+          devBadge.className = 'px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/25 text-amber-400 font-bold text-[11px] shrink-0';
+        }
+        if (netType) {
+          netType.textContent = appState.forceDemo ? 'Mô phỏng nội bộ' : 'Chưa kết nối';
+          netType.className = 'font-bold text-zinc-400';
+        }
+      }
+
+      if (storageEl) storageEl.textContent = appState.espInfo.storage;
+      if (nodeEl) nodeEl.textContent = appState.espInfo.node;
+    }
+
     function updateConnectionBadge() {
       const online = isDeviceOnline();
       const btn = document.getElementById('deviceConnBtn');
@@ -1181,6 +1280,7 @@
         `;
         text.textContent = 'ngoại tuyến';
       }
+      updateEspSystemPanel();
     }
 
     function toggleWifiConnection() {
@@ -1208,6 +1308,7 @@
 
       if (tab === 'insights') renderInsightsBars();
       if (tab === 'devices') updateDonutRing();
+      if (tab === 'profile') updateEspSystemPanel();
       if (tab === 'home') {
         updateArcGauge();
         renderDailyPowerChart();
@@ -1583,6 +1684,27 @@
         if (typeof json.power === 'number') appState.power = json.power;
         else appState.power = appState.voltage * appState.current * (json.pf || 0.97);
         if (typeof json.frequency === 'number') appState.frequency = json.frequency;
+        // Hien thi he so hieu chuan dang luu thuc te trong ESP32 (khong dung gia tri mau trong HTML).
+        const vCalibInput = document.getElementById('inputVCalib');
+        const iCalibInput = document.getElementById('inputICalib');
+        const pCalibInput = document.getElementById('inputPCalib');
+        const iNoiseInput = document.getElementById('inputINoise');
+        if (typeof json.v_calib === 'number' && vCalibInput && document.activeElement !== vCalibInput) {
+          appState.vCalib = json.v_calib;
+          vCalibInput.value = json.v_calib;
+        }
+        if (typeof json.i_calib === 'number' && iCalibInput && document.activeElement !== iCalibInput) {
+          appState.iCalib = json.i_calib;
+          iCalibInput.value = json.i_calib;
+        }
+        if (typeof json.p_calib === 'number' && pCalibInput && document.activeElement !== pCalibInput) {
+          appState.pCalib = json.p_calib;
+          pCalibInput.value = json.p_calib;
+        }
+        if (typeof json.i_noise === 'number' && iNoiseInput && document.activeElement !== iNoiseInput) {
+          appState.iNoise = json.i_noise;
+          iNoiseInput.value = json.i_noise;
+        }
         if (typeof json.kwh_today === 'number') appState.todayKwh = json.kwh_today;
         if (typeof json.kwh_month === 'number') appState.monthKwh = json.kwh_month;
         if (typeof json.kwh_prev === 'number') appState.lastMonthKwh = json.kwh_prev;
@@ -1590,12 +1712,113 @@
         if (Array.isArray(json.power_series) && json.power_series.length > 1) {
           appState.dailyPowerSeries = json.power_series;
         }
+
+        // Đồng bộ thông tin hệ thống thực tế từ ESP32 nếu firmware trả về
+        if (typeof json.wifi_mode === 'string') appState.espInfo.mode = json.wifi_mode;
+        if (typeof json.ip === 'string') appState.espInfo.ip = json.ip;
+        if (typeof json.wifi_ssid === 'string' && json.wifi_ssid.trim() !== '') {
+          appState.espInfo.ssid = json.wifi_ssid;
+          const ssidInput = document.getElementById('inputWifiSsid');
+          if (ssidInput && !appState.espInfo.ssidPrefilled && document.activeElement !== ssidInput) {
+            ssidInput.value = json.wifi_ssid;
+            appState.espInfo.ssidPrefilled = true;
+          }
+        }
+        if (typeof json.coord === 'string') {
+          appState.espInfo.coord = json.coord;
+        } else if (typeof json.lat === 'number' && typeof json.lng === 'number') {
+          appState.espInfo.coord = `${json.lat.toFixed(4)}, ${json.lng.toFixed(4)}`;
+        }
+        if (typeof json.node === 'string') appState.espInfo.node = json.node;
+        if (typeof json.storage === 'string') appState.espInfo.storage = json.storage;
       } catch (_) {
         appState.isLive = false;
         if (!appState.manualOffline) appState.wifiOnline = true;
         simulateTelemetry();
       }
       updateAllViews();
+    }
+
+    async function scanWifiNetworks() {
+      const btn = document.getElementById('btnScanWifi');
+      const box = document.getElementById('wifiScanResultsBox');
+      if (btn) btn.textContent = 'Đang quét...';
+      showToast('Đang yêu cầu ESP32 quét mạng WiFi...');
+
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 5000);
+        const res = await fetch('/api/wifi-scan', { signal: ctrl.signal, cache: 'no-store' });
+        clearTimeout(tid);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (Array.isArray(data.networks) ? data.networks : []);
+
+        if (box) {
+          box.innerHTML = '';
+          if (list.length === 0) {
+            box.innerHTML = '<p class="text-[11px] text-zinc-400 px-2 py-1">Không tìm thấy mạng WiFi nào.</p>';
+          } else {
+            list.forEach((item) => {
+              const ssid = typeof item === 'string' ? item : (item.ssid || '');
+              const rssi = typeof item === 'object' && item.rssi !== undefined ? `${item.rssi} dBm` : '';
+              if (!ssid) return;
+              const row = document.createElement('button');
+              row.type = 'button';
+              row.className = 'w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-zinc-800/80 text-left text-xs text-zinc-200 transition';
+              row.innerHTML = `<span class="font-semibold truncate">${ssid}</span><span class="text-[11px] text-zinc-400 shrink-0 ml-2">${rssi}</span>`;
+              row.onclick = () => {
+                document.getElementById('inputWifiSsid').value = ssid;
+                box.classList.add('hidden');
+                box.classList.remove('flex');
+                showToast(`Đã chọn mạng: ${ssid}`);
+              };
+              box.appendChild(row);
+            });
+          }
+          box.classList.remove('hidden');
+          box.classList.add('flex');
+        }
+        showToast(`Tìm thấy ${list.length} mạng WiFi`);
+      } catch (_) {
+        showToast('Không kết nối được /api/wifi-scan trên ESP32');
+      } finally {
+        if (btn) btn.textContent = 'Quét WiFi';
+      }
+    }
+
+    async function saveWifiConfig() {
+      const ssid = (document.getElementById('inputWifiSsid')?.value || '').trim();
+      const password = document.getElementById('inputWifiPassword')?.value || '';
+      if (!ssid) {
+        showToast('Vui lòng nhập tên mạng WiFi (SSID)');
+        return;
+      }
+
+      try {
+        localStorage.setItem('esp32_wifi_ssid', ssid);
+      } catch (_) {}
+
+      const btn = document.getElementById('btnSaveWifi');
+      if (btn) btn.textContent = 'Đang gửi tới ESP32...';
+
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 3000);
+        const res = await fetch('/api/wifi-config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ssid, password }),
+          signal: ctrl.signal,
+        });
+        clearTimeout(tid);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        showToast(`Đã lưu WiFi "${ssid}" • ESP32 đang kết nối lại...`);
+      } catch (_) {
+        showToast('Chưa kết nối được ESP32 (/api/wifi-config)');
+      } finally {
+        if (btn) btn.textContent = 'Lưu & Kết nối WiFi';
+      }
     }
 
     function toggleMode() {
@@ -1607,23 +1830,34 @@
     function saveCalibration() {
       const v = parseFloat(document.getElementById('inputVCalib').value);
       const i = parseFloat(document.getElementById('inputICalib').value);
-      if (Number.isFinite(v) && v > 0 && Number.isFinite(i) && i > 0) {
+      const p = parseFloat(document.getElementById('inputPCalib').value);
+      const n = parseFloat(document.getElementById('inputINoise').value);
+      if (Number.isFinite(v) && v > 0 && Number.isFinite(i) && i > 0 &&
+          Number.isFinite(p) && p > 0 && Number.isFinite(n) && n >= 0) {
         appState.vCalib = v;
         appState.iCalib = i;
+        appState.pCalib = p;
+        appState.iNoise = n;
         try {
           localStorage.setItem('esp32_v_calib', String(v));
           localStorage.setItem('esp32_i_calib', String(i));
+          localStorage.setItem('esp32_p_calib', String(p));
+          localStorage.setItem('esp32_i_noise', String(n));
         } catch (_) {}
 
         if (appState.isLive && !appState.forceDemo) {
           fetch('/api/calib', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ v_calib: v, i_calib: i }),
-          }).catch(() => {});
+            body: JSON.stringify({ v_calib: v, i_calib: i, p_calib: p, i_noise: n }),
+          }).then((res) => {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            showToast(`ESP32 đã lưu V=${v}, I=${i}, P=${p}, Noise=${n}`);
+            fetchEspData();
+          }).catch(() => showToast('Không lưu được hiệu chuẩn vào ESP32'));
+        } else {
+          showToast('Đã lưu tạm trên trình duyệt (chưa gửi ESP32)');
         }
-        showToast(`Đã lưu V_CALIB=${v} • I_CALIB=${i}`);
-        fetchEspData();
       } else {
         showToast('Giá trị hiệu chuẩn không hợp lệ');
       }
@@ -1667,6 +1901,9 @@
       try {
         const sv = parseFloat(localStorage.getItem('esp32_v_calib'));
         const si = parseFloat(localStorage.getItem('esp32_i_calib'));
+        const sp = parseFloat(localStorage.getItem('esp32_p_calib'));
+        const sn = parseFloat(localStorage.getItem('esp32_i_noise'));
+        const savedSsid = localStorage.getItem('esp32_wifi_ssid');
         if (Number.isFinite(sv) && sv > 0) {
           appState.vCalib = sv;
           document.getElementById('inputVCalib').value = sv;
@@ -1674,6 +1911,17 @@
         if (Number.isFinite(si) && si > 0) {
           appState.iCalib = si;
           document.getElementById('inputICalib').value = si;
+        }
+        if (Number.isFinite(sp) && sp > 0) {
+          appState.pCalib = sp;
+          document.getElementById('inputPCalib').value = sp;
+        }
+        if (Number.isFinite(sn) && sn >= 0) {
+          appState.iNoise = sn;
+          document.getElementById('inputINoise').value = sn;
+        }
+        if (savedSsid) {
+          document.getElementById('inputWifiSsid').value = savedSsid;
         }
       } catch (_) {}
 
@@ -1686,3 +1934,4 @@
   </script>
 </body>
 </html>
+)INDEXHTML";
